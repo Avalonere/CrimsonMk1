@@ -234,7 +234,7 @@ end
 local function fuse() return (S.od and CFG.overdrive or CFG).missile_fuse*100 end
 local function missileHit(e) if hurt(e,missileDamage()) then S.count.missileHits=S.count.missileHits+1 end end
 local function touched(m)                 -- a missile that is gone: has it run into somebody since the last tick?
- if not m.pos then return end refresh() local at=place(m.pos) local step=along({X=0,Y=0,Z=0},m.dir,m.speed*math.min(0.1,S.now-m.at)) local best,bd=nil,fuse()
+ if not m.pos then return end refresh() local at=place(m.pos) local step=along({X=0,Y=0,Z=0},m.dir,m.speed*math.min(0.1,S.now-m.seen)) local best,bd=nil,fuse()
  for _,e in ipairs(S.list) do if alive(e) then local v=sub(where(e),at) local q=dot(step,step) local k=q>0 and math.max(0,math.min(1,dot(v,step)/q)) or 0 local d=len(along(v,step,-k)) if d<bd then best,bd=e,d end end end
  if best then missileHit(best) end
 end
@@ -242,13 +242,13 @@ local function missileTick()
  for i=#S.missiles,1,-1 do local m=S.missiles[i]
   if S.now>m.stop then table.remove(S.missiles,i) elseif not valid(m.a) then table.remove(S.missiles,i) touched(m)
   elseif S.now>m.t then
+   m.pos,m.dir,m.speed,m.seen=fix(vec(m.a:K2_GetActorLocation())),vec(m.a:GetActorForwardVector()),m.a.p_CurrentForwardSpeed,S.now   -- also without a target: it may still run into somebody
    local e=m.e
    if not (e and alive(e)) then retarget(m)
    else
     local u=m.a.t_Target if not valid(u) or u:GetAddress()~=e.u:GetAddress() then m.a.t_Target=e.u m.a.t_TargetAvail=true end   -- the launcher sets its own target after the launch
     local rel=sub(vec(e.a:K2_GetActorLocation()),vec(m.a:K2_GetActorLocation())) local old=m.rel or rel local dt=m.rel and S.now-m.at or 0 m.rel,m.at=rel,S.now
     local step=sub(rel,old) local k=dot(step,step) k=k>0 and math.max(0,math.min(1,-dot(old,step)/k)) or 1   -- closest point since the last tick
-    m.pos,m.dir,m.speed=fix(vec(m.a:K2_GetActorLocation())),vec(m.a:GetActorForwardVector()),m.a.p_CurrentForwardSpeed
     if len(along(old,step,k))<fuse() and (k<1 or len(rel)<1500) then table.remove(S.missiles,i) missileHit(e) m.a:ForceExplosion()
     elseif CFG.missile_turn>0 then steer(m,rel,step,dt) end
    end
