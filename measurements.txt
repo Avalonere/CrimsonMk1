@@ -74,3 +74,5 @@ One shot at a group, destroyed. "Before": missiles shared out for 50% hits, Over
  Overdrive's missiles, 7 fighters at 1.5 km: before 3, now 7
  railgun burst, 8 ground units (10 health) held at 2 km: before 1, now 6
  railgun spheres, 8 ground units held at 2.5 km: before 0, now 8; fighters: before 0 of 3, now 4 of 7
+
+Orbital strike on one freely flying AI fighter, Overdrive, C_M20, 39-43 fps, slugs that hit per strike of 5: 3 km 5 5 5; 7.5 km 5 5 5

@@ -42,7 +42,7 @@ return {
   nuke_count=4, nuke_reload=30, nuke_damage=300, nuke_radius=1500, nuke_range=8000, nuke_flight=16,
   nuke_haze=6, nuke_fade=4,                                      -- how long the blast colours the screen, and fades out
   strike_slugs=5, strike_damage=25, strike_height=3000,          -- the orbital strike that replaces the STDM
-  strike_range=5000,                                             -- lock-on range
+  strike_range=8000,                                             -- lock-on range
   strike_ammo=60, strike_reload=8,                               -- strikes, and seconds until the next one is ready
   missile_count=24, missile_damage=15, missile_fuse=60,          -- BML-U missiles per shot, damage of each, fuse
   beam_damage=60, beam_range=4000, beam_width={1,1.5,2,3},       -- damage per second

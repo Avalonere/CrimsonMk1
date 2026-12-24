@@ -48,7 +48,7 @@ OVERDRIVE WEAPONS (all of them from take-off, the starred ones stronger in each 
                    in 8 s; the gun's ammunition number shows the charge. When it is empty, wait for 20 and press again.
                    By phase 4 it is three times as wide, burns for 8 s and recharges in 4 s.
   ORS              Replaces the STDM. Five heavy slugs fall on the target from 3 km above it.
-                   60 strikes, 8 s reload.
+                   It reaches 8 km. 60 strikes, 8 s reload.
   BML-U            The boss's stream with 24 stronger missiles and a 60 m fuse.
   RG               The boss's burst.
   EUBM, slot 4     The game's unused nuclear missile. Select it and fire it like any missile; it flies to the target
@@ -108,6 +108,7 @@ SETTINGS
     overdrive={...}            all values of the Overdrive weapons; {a,b,c,d} holds the values for phases 1 to 4
 
 HOW THE BOSS VERSION DIFFERS FROM THE BOSS
+  You keep the stock aircraft's STDM, which the boss does not fire.
   Damage is doubled by default, and the micro-missiles have a proximity fuse, turn towards a target a little
   better, and share out their targets.
   No allied aircraft are called in, and the blast that opens the boss's fourth phase is left out.
