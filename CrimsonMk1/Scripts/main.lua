@@ -1,0 +1,603 @@
+-- Crimson Mk.I: turns the player's PW-Mk.I into the final boss's aircraft, or into the fan-made Overdrive version of it
+-- (overdrive.lua). UE4SS Lua only, no game files changed.
+-- Every weapon is spawned from the game's own boss classes. World units are centimetres.
+local dir=debug.getinfo(1,'S').source:match('^@?(.*[/\\])') or ''
+local CFG=dofile((CRIMSON_DIR or dir)..'config.lua')
+do -- a config.lua from an earlier version lacks the newer settings: take those from defaults.lua, the packaged copy of config.lua
+ local D=dofile((CRIMSON_DIR or dir)..'defaults.lua') for i,q in ipairs{{CFG,D},{CFG.overdrive or {},D.overdrive}} do for k,v in pairs(q[2]) do local x=q[1][k] if x==nil or i==2 and type(x)=='table' and #x==0 then q[1][k]=v end end end   -- {} means no keys in the main part, but nothing in overdrive
+ if #CFG.phase_health==0 then CFG.phase_health=D.phase_health end for i=1,#CFG.phase_health do CFG.phase_health[i]=math.max(1,CFG.phase_health[i] or D.phase_health[i] or 1) end   -- a bar of 0 has no percentage to show
+end
+
+CRIMSON_GEN=(CRIMSON_GEN or 0)+1          -- a newer copy of this script retires the older one
+local GEN=CRIMSON_GEN
+if CRIMSON and CRIMSON.stop then pcall(CRIMSON.stop) end
+CRIMSON={cfg=CFG,mode=CFG.start_mode}        -- 'boss', 'overdrive' or 'stock': used by the next flight
+local function log(s) print('[CrimsonMk1] '..s..'\n') end
+local lastErr
+local function loop(ms,f) local h h=LoopInGameThreadWithDelay(ms,function() if GEN~=CRIMSON_GEN or f() then CancelDelayedAction(h) end end) end
+local function guard(name,f,...) local ok,e=xpcall(f,debug.traceback,...) if not ok and e~=lastErr then lastErr=e log(name..' error: '..tostring(e)) end return ok end
+local function valid(o) return o~=nil and type(o)=='userdata' and o:IsValid() end
+
+local W='/Game/ProjectWingman/Blueprints/Weapons/'
+local PATH={
+ slug=W..'WeaponProjectiles/Projectile/RAILGUN.RAILGUN_C',
+ flash=W..'WeaponProjectiles/Projectile/BP_RailgunAnticipation.BP_RailgunAnticipation_C',
+ missile=W..'WeaponProjectiles/Missile/MISSILE_MICRO.MISSILE_MICRO_C',
+ sphere=W..'Misc/BP_AreaDenier.BP_AreaDenier_C',
+ railsphere=W..'Misc/BP_AreaRailgun.BP_AreaRailgun_C',
+ smoke='/Game/Assets/Particles/AirSmoke.AirSmoke',
+ light='/Script/Engine.PointLight',
+ livery='/Game/Assets/Objects/Aircraft/PW-01/Textures/skins/PWMk1_05.PWMk1_05',             -- the one the boss wears
+ burst='/Game/Assets/Particles/AirExplosion_Lite.AirExplosion_Lite',
+ boom='/Game/Assets/Audio/WorldSound/Beam/UL_FS_Low_Gun_Boom.UL_FS_Low_Gun_Boom',      -- the airships' Cordium gun
+ charge='/Game/Assets/Audio/WorldSound/Cannon/RAILGUNCHARGE.RAILGUNCHARGE',
+}
+local SLUG_SPEED=5500*27.778              -- the boss's slug speed
+local SPHERE_RADIUS=62500                 -- visible radius of a full-size sphere
+local SPHERE_ARM=4                        -- seconds a sphere travels before it bursts
+local RAIL_ARM=5.3                      -- the same for a railgun sphere
+local SPHERE_LIFE=13                      -- seconds a burst sphere keeps hurting
+local RANGE=900000
+local MISSILE_RANGE=500000
+
+---------------------------------------------------------------- maths
+local function vec(v) return {X=v.X,Y=v.Y,Z=v.Z} end
+local function sub(a,b) return {X=a.X-b.X,Y=a.Y-b.Y,Z=a.Z-b.Z} end
+local function along(a,d,k) return {X=a.X+d.X*k,Y=a.Y+d.Y*k,Z=a.Z+d.Z*k} end
+local function dot(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end
+local function len(a) return math.sqrt(dot(a,a)) end
+local function unit(a) local l=len(a) if l<1e-6 then return {X=1,Y=0,Z=0} end return {X=a.X/l,Y=a.Y/l,Z=a.Z/l} end
+local function rot(d) return {Pitch=math.deg(math.atan(d.Z,math.sqrt(d.X*d.X+d.Y*d.Y))),Yaw=math.deg(math.atan(d.Y,d.X)),Roll=0} end
+local function quat(r) local p,y=math.rad(r.Pitch)/2,math.rad(r.Yaw)/2 return {X=math.sin(p)*math.sin(y),Y=-math.sin(p)*math.cos(y),Z=math.cos(p)*math.sin(y),W=math.cos(p)*math.cos(y)} end
+local function randomDir() local z=2*math.random()-1 local a=2*math.pi*math.random() local q=math.sqrt(1-z*z) return {X=q*math.cos(a),Y=q*math.sin(a),Z=z} end
+local function lead(from,pos,vel,speed)
+ local d=sub(pos,from) local a=dot(vel,vel)-speed*speed local b=2*dot(d,vel) local c=dot(d,d) local q=b*b-4*a*c
+ if q<0 or math.abs(a)<1 then return pos end
+ q=math.sqrt(q) local t1,t2=(-b+q)/(2*a),(-b-q)/(2*a) local t=(t1>0 and t2>0) and math.min(t1,t2) or math.max(t1,t2)
+ return t>0 and along(pos,vel,t) or pos
+end
+
+---------------------------------------------------------------- engine access
+-- Object references are never kept across a level change: the engine frees them and a stale one crashes the game.
+local function obj(path) local o=StaticFindObject(path) if not valid(o) then LoadAsset(path) o=StaticFindObject(path) end assert(valid(o),'missing '..path) return o end
+local function text(s) return obj('/Script/Engine.Default__KismetTextLibrary'):Conv_StringToText(s) end
+local pc,pcTime
+local function player()
+ local t=os.clock() if not pcTime or t-pcTime>1 then pc,pcTime=FindFirstOf('WingmanPlayerController_C'),t end
+ if not valid(pc) then return end
+ local p=pc:K2_GetPawn() if valid(p) and p:GetClass():GetFName():ToString()=='FlyingPawn_C' then return p end
+end
+local function isMk1(p) local m=p.ThirdPersonModel return valid(m) and valid(m.SkeletalMesh) and m.SkeletalMesh:GetFullName():find('/Aircraft/PW-01/PWMk1.',1,true)~=nil end
+
+local S                                   -- state of the current flight
+local function spawn(kind,loc,r,scale,pre)
+ local gs=obj('/Script/Engine.Default__GameplayStatics')
+ local t={Rotation=quat(r),Translation=loc,Scale3D={X=scale,Y=scale,Z=scale}}
+ local a=gs:BeginDeferredActorSpawnFromClass(S.pawn,obj(PATH[kind]),t,1,S.pawn) assert(valid(a),'spawn '..kind)
+ a.Instigator=S.pawn if pre then pre(a) end gs:FinishSpawningActor(a,t) return a
+end
+
+---------------------------------------------------------------- enemies: scanned only while a weapon needs them
+local function unlocked(phase) return S.od or CFG.unlock_all_weapons or S.phase>=phase end
+local function alive(e)
+ if not valid(e.u) or not valid(e.a) then return false end
+ local u=e.u if u.g_Targettable~=true or u.Immunity or u.PermaDisable or u.g_Team==S.pawn.g_Team then return false end
+ local h=e.a.g_Health return type(h)=='number' and h>0
+end
+-- The game moves the origin of its coordinates every 10 s or so, by kilometres. A point that is kept for later is stored with fix() and read with place().
+local function origin() return vec(obj('/Script/Engine.Default__GameplayStatics'):GetWorldOriginLocation(S.pawn)) end
+local function rebase()                   -- the enemies' stored positions follow such a move
+ local o=origin() local d=S.o and sub(S.o,o) S.o=o
+ if d and dot(d,d)>0 then for _,e in ipairs(S.list) do e.p=along(e.p,d,1) if e.now then e.now=along(e.now,d,1) end end end
+end
+local function refresh(force)
+ rebase() local now=S.now if now<S.nextScan and not force then return end S.nextScan=now+0.5
+ local list,by,here={},{},vec(S.pawn:K2_GetActorLocation())
+ for _,u in ipairs(FindAllOf('GameUnit_C') or {}) do if valid(u) and u.g_Team~=0 and u.g_Team~=S.pawn.g_Team and valid(u.ParentActor) then
+  local k=u:GetAddress() local e=S.by[k] or {} e.u,e.a=u,u.ParentActor
+  if alive(e) then
+   local p=vec(e.a:K2_GetActorLocation()) e.d=len(sub(p,here))
+   if e.d<RANGE*1.3 or now<S.far then
+    if not e.p then local s=u.OwnerForwardSpeed local f=vec(e.a:GetActorForwardVector()) local k2=(type(s)=='number' and s>0 and s<200000) and s or 0 e.v={X=f.X*k2,Y=f.Y*k2,Z=f.Z*k2} e.p,e.t=p,now end
+    list[#list+1]=e by[k]=e
+   end
+  end
+ end end
+ table.sort(list,function(a,b) return a.d<b.d end) S.list,S.by=list,by
+end
+local function track()                    -- the game moves units by script, so speed comes from position differences
+ for _,e in ipairs(S.list) do if valid(e.a) then
+  local p=vec(e.a:K2_GetActorLocation()) local dt=S.now-e.t
+  if dt>0.09 then local v={X=(p.X-e.p.X)/dt,Y=(p.Y-e.p.Y)/dt,Z=(p.Z-e.p.Z)/dt} if len(v)<150000 then e.v=v end e.p,e.t=p,S.now end e.now=p
+ end end
+end
+local function where(e) return e.now or e.p end
+local function fix(p) return {p=p,o=origin()} end
+local function place(q) return along(q.p,sub(q.o,origin()),1) end
+local function current()                  -- the unit the player has selected
+ local u=S.pawn.t_CurrentTarget if valid(u) then local e=S.by[u:GetAddress()] if e and alive(e) then return e end end
+end
+local function inFront(n,cone,range,strict)   -- selected target first, wherever it is (strict: only inside the cone), then the enemies nearest the nose
+ local o,f=vec(S.pawn:K2_GetActorLocation()),vec(S.pawn:GetActorForwardVector()) local L={} local c=current()
+ for _,e in ipairs(S.list) do if alive(e) and e.d<(range or RANGE) then local x=dot(unit(sub(where(e),o)),f) if x>math.cos(math.rad(cone)) or e==c and not strict then L[#L+1]={e=e,s=(e==c and -1e9 or 0)+e.d*(2-x)} end end end
+ table.sort(L,function(a,b) return a.s<b.s end) local R={} for i=1,math.min(n,#L) do R[i]=L[i].e end return R
+end
+local function hurt(e,d,quiet)            -- quiet: without the HIT message, unless it destroys the target. One odd target must not stop the rest
+ return pcall(function() e.a:ApplyHit(d,not (quiet and d<e.a.g_Health) and S.unit or nil) end)
+end
+local function later(delay,f) S.jobs[#S.jobs+1]={t=S.now+delay,f=f} end
+
+---------------------------------------------------------------- weapons
+local function slug(from,d,damage)
+ S.mine=true local ok,a=pcall(spawn,'slug',from,rot(d),1,function(p) p.g_Team=S.pawn.g_Team p.g_Owner=S.unit p.g_BaseDamage=damage or CFG.slug_damage*CFG.damage_scale end) S.mine=false assert(ok,a) return a
+end
+local function noTrace(a) if valid(a.RailgunStartRef) then a.RailgunStartRef:K2_DestroyActor() end end   -- without the red line that marks a slug's path on the radar for 20 s
+-- The game lets a slug's trail hurt only the player: 2 damage a second to whoever is on it, for 5.9 s. This does the same to enemies.
+local TRAIL_TIME,TRAIL_RADIUS=5.9,1200
+local function trail(from,d)
+ if CFG.trail_damage<=0 then return end
+ S.trails[#S.trails+1]={from=fix(from),d=d,t=S.now,hit={}} S.busy=math.max(S.busy,S.now+TRAIL_TIME)
+end
+local function trailTick()
+ if #S.trails==0 or S.now<S.trailAt then return end S.trailAt=S.now+0.1
+ for i=#S.trails,1,-1 do local r=S.trails[i] local age=S.now-r.t
+  if age>TRAIL_TIME then table.remove(S.trails,i)
+  else
+   local from,head=place(r.from),SLUG_SPEED*math.min(age,5)
+   for _,e in ipairs(S.list) do if alive(e) then local v=sub(where(e),from) local k=dot(v,r.d) local key=e.u:GetAddress() local w=r.hit[key] or {at=-9} r.hit[key]=w
+    if k<=0 or k>=head then w.side=nil      -- not beside the trail: whatever it does there is no crossing
+    else local side=along(v,r.d,-k) local old=w.side and S.now-w.t<0.5 and w.side or side w.side,w.t=side,S.now
+     if not w.seen then w.seen=true          -- the slug itself hits a fighter up to 25 m away; in the game the trail then starts to hurt a second later
+      local pass=r.t+k/SLUG_SPEED local ago=S.now-pass if ago<0.3 and len(sub(side,along(along({X=0,Y=0,Z=0},e.v,ago),r.d,-dot(e.v,r.d)*ago)))<2700 then w.at=pass end   -- where it was as the slug passed
+     end
+     local step=sub(side,old) local q=dot(step,step) q=q>0 and math.max(0,math.min(1,-dot(old,step)/q)) or 1   -- a fast target crosses the trail between two checks
+     if S.now-w.at>=1 and len(along(old,step,q))<=TRAIL_RADIUS and hurt(e,CFG.trail_damage*CFG.damage_scale,true) then w.at=S.now S.count.trailHits=S.count.trailHits+1 end
+    end
+   end end
+  end
+ end
+end
+local function flash(at,scale,life,attachTo)
+ local a=spawn('flash',at,{Pitch=0,Yaw=0,Roll=0},scale,function(a) a.TimeRemaining=life end)
+ if attachTo then a.RootComponent:K2_AttachToComponent(attachTo,FName('None'),1,1,1,false) end a:SetLifeSpan(life+0.5) return a
+end
+local function burst(at,scale) obj('/Script/Engine.Default__GameplayStatics'):SpawnEmitterAtLocation(S.pawn,obj(PATH.burst),at,{Pitch=0,Yaw=0,Roll=0},{X=scale,Y=scale,Z=scale},true,0,true) end   -- a small explosion, for show
+local function sound(kind,volume,pitch)   -- in the pilot's ears: the weapons themselves sound from where they are, too far away to hear
+ if CFG.sound_volume>0 then obj('/Script/Engine.Default__GameplayStatics'):PlaySound2D(S.pawn,obj(PATH[kind]),volume*CFG.sound_volume,pitch,0,nil,nil,false) end
+end
+-- The slugs start 30 m under the nose: from the nose itself, the outside camera flies through their trails and the screen stays white for two seconds. Near the ground they start higher.
+local function below(at)
+ local down=along({X=0,Y=0,Z=0},vec(S.pawn:GetActorUpVector()),-1) local hit={}
+ local found=obj('/Script/Engine.Default__KismetSystemLibrary'):LineTraceSingle(S.pawn,at,along(at,down,4500),0,false,{S.pawn},0,hit,true,{R=0,G=0,B=0,A=0},{R=0,G=0,B=0,A=0},0)
+ return along(at,down,found and math.max(0,(hit.OutHit or hit).Distance-1500) or 3000)
+end
+local function noseShot()
+ local o,f=vec(S.pawn:K2_GetActorLocation()),vec(S.pawn:GetActorForwardVector()) local from=below(along(o,f,1500)) local d=f
+ local e=S.aim if not (e and alive(e)) then e=inFront(1,25,nil,true)[1] S.aim=e end
+ if e then local a=unit(sub(lead(from,where(e),e.v,SLUG_SPEED),from)) if dot(a,f)>math.cos(math.rad(25)) then d=a end end
+ slug(from,d) trail(from,d)
+end
+local function railBurst()                -- replaces the stock single shot
+ S.count.burst=S.count.burst+1 S.aim=nil S.busy=math.max(S.busy,S.now+2+CFG.railgun_slugs*0.21)
+ for i=0,CFG.railgun_slugs-1 do later(i*0.21,noseShot) end
+end
+
+-- The boss's missiles home on the player without a lock, so each one gets a target here. In a turning fight they pass
+-- within metres of a fighter without touching it; the fuse explodes them at their closest point.
+local function missileDamage() return S.od and CFG.overdrive.missile_damage or CFG.missile_damage*CFG.damage_scale end
+-- About half the missiles hit. A target gets missiles until that half would destroy it, then the next target gets them:
+-- the selected one first, then those nearest the nose. Once every target has enough, the rest go to the least covered one.
+local function assign(m,L)
+ local due={} for _,o in ipairs(S.missiles) do if o~=m and o.e then due[o.e]=(due[o.e] or 0)+1 end end
+ local best,bs for _,e in ipairs(L) do local s=(due[e] or 0)*missileDamage()*0.5/e.a.g_Health if s<1 then best=e break end if not bs or s<bs then best,bs=e,s end end
+ m.e,m.rel=best,nil if best then m.a.t_Target=best.u m.a.t_TargetAvail=true end return best
+end
+local function missileStart(a)
+ refresh() S.busy=math.max(S.busy,S.now+12) a.g_BaseDamage=missileDamage() a:SetLifeSpan(12)
+ local m={a=a,t=S.now+0.3,stop=S.now+10,look=0} S.missiles[#S.missiles+1]=m
+ local L={} for _,e in ipairs(inFront(20,45)) do if e.d<MISSILE_RANGE*1.5 then L[#L+1]=e end end assign(m,L)
+end
+local function retarget(m)                -- the target is gone: take another one the missile can still turn to
+ if S.now<m.look then return end m.look=S.now+0.3
+ local o,f=vec(m.a:K2_GetActorLocation()),vec(m.a:GetActorForwardVector()) local L={}
+ for _,e in ipairs(S.list) do if alive(e) then local d=sub(where(e),o) local l=len(d) if l<300000 and dot(d,f)>l*0.5 then L[#L+1]={e=e,l=l} end end end
+ table.sort(L,function(a,b) return a.l<b.l end) for i,x in ipairs(L) do L[i]=x.e end
+ if assign(m,L) then S.count.retargets=S.count.retargets+1 end
+end
+-- The game's own guidance weaves by an amount that depends on the frame rate. One second after the launch the script keeps
+-- the missile's heading itself and turns it towards the point where missile and target would meet, in degrees per second.
+local function steer(m,rel,step,dt)
+ local v=m.a.p_CurrentForwardSpeed if dt<=0 or S.now<m.t+0.7 or not (v>1000) then return end
+ local g=vec(m.a:GetActorForwardVector()) local f=m.f or g local vt={X=step.X/dt+g.X*v,Y=step.Y/dt+g.Y*v,Z=step.Z/dt+g.Z*v}
+ local t=math.min(len(rel)/v,3) local d=unit({X=rel.X+vt.X*t,Y=rel.Y+vt.Y*t,Z=rel.Z+vt.Z*t})
+ local c=dot(f,d) if c<0 then return end
+ if not m.f then m.a.l_YawSpeed=0 m.a['l_Turn speed']=0 end
+ local a=math.acos(math.min(1,c)) local k=a>0 and math.min(1,math.rad(CFG.missile_turn)*dt/a) or 1
+ m.f=unit({X=f.X+(d.X-f.X)*k,Y=f.Y+(d.Y-f.Y)*k,Z=f.Z+(d.Z-f.Z)*k}) m.a:K2_SetActorRotation(rot(m.f),true)
+end
+local function missileTick()
+ for i=#S.missiles,1,-1 do local m=S.missiles[i]
+  if S.now>m.stop or not valid(m.a) then table.remove(S.missiles,i)
+  elseif S.now>m.t then
+   local e=m.e
+   if not (e and alive(e)) then retarget(m)
+   else
+    local u=m.a.t_Target if not valid(u) or u:GetAddress()~=e.u:GetAddress() then m.a.t_Target=e.u m.a.t_TargetAvail=true end   -- the launcher sets its own target after the launch
+    local rel=sub(vec(e.a:K2_GetActorLocation()),vec(m.a:K2_GetActorLocation())) local old=m.rel or rel local dt=m.rel and S.now-m.at or 0 m.rel,m.at=rel,S.now
+    local step=sub(rel,old) local k=dot(step,step) k=k>0 and math.max(0,math.min(1,-dot(old,step)/k)) or 1   -- closest point since the last tick
+    if len(along(old,step,k))<(S.od and CFG.overdrive or CFG).missile_fuse*100 and (k<1 or len(rel)<1500) then
+     table.remove(S.missiles,i) m.a.g_BaseDamage=0 if hurt(e,missileDamage()) then S.count.missileHits=S.count.missileHits+1 end m.a:ForceExplosion()
+    elseif CFG.missile_turn>0 then steer(m,rel,step,dt) end
+   end
+  end
+ end
+end
+
+local function sphereSalvo(kind,n)
+ refresh() local o,f=vec(S.pawn:K2_GetActorLocation()),vec(S.pawn:GetActorForwardVector())
+ local T=inFront(n,60) S.busy=math.max(S.busy,S.now+SPHERE_ARM+SPHERE_LIFE+3) S.far=math.max(S.far,S.busy)
+ for i=1,n do
+  local r=randomDir() local off=kind=='sphere' and (T[i] and 0 or 70000+50000*math.random()) or 120000+60000*math.random()
+  if off>0 and r.Z<0 then r.Z=-r.Z end
+  local e=T[(i-1)%math.max(#T,1)+1]
+  local at=along(o,f,1500)
+  local a=spawn(kind,at,rot(f),1,function(a) a.UseLaunch=kind=='railsphere' a.DamageValue=0 end)   -- the launch flag delays a rail sphere's shots until it has arrived
+  a.DamageValue=0 a:SetActorEnableCollision(false) if kind=='sphere' then a.DamageCooldown=true end
+  S.spheres[#S.spheres+1]={a=a,kind=kind,e=e,off={X=r.X*off,Y=r.Y*off,Z=r.Z*off},dir=unit({X=f.X+r.X*0.35,Y=f.Y+r.Y*0.35,Z=f.Z+r.Z*0.35}),t=S.now+(kind=='railsphere' and RAIL_ARM or SPHERE_ARM),hit=0}
+  if kind=='railsphere' then flash(at,1,RAIL_ARM-0.2,a.RootComponent) end
+ end
+ if kind=='sphere' then sound('boom',1,0.85) else sound('boom',0.7,1.3) sound('charge',1,0.8) end
+ S.count[kind]=S.count[kind]+n log(kind..' x'..n..', '..#T..' targets')
+end
+-- A rail sphere fires five slugs by itself, always at the player: turn each one to an enemy as it appears.
+local function sphereSlug(a)
+ refresh() local from=vec(a:K2_GetActorLocation())
+ local best,bd for _,e in ipairs(S.list) do if alive(e) then local d=len(sub(where(e),from)) if d<500000 and d>2000 then d=d*(0.6+0.8*math.random()) if not bd or d<bd then best,bd=e,d end end end end
+ local d=best and unit(sub(lead(from,where(best),best.v,SLUG_SPEED),from)) or randomDir()
+ noTrace(a) a:K2_SetActorRotation(rot(d),true) a.g_BaseDamage=CFG.slug_damage*CFG.damage_scale a.g_Team=S.pawn.g_Team a.g_Owner=S.unit S.count.sphereSlugs=S.count.sphereSlugs+1 trail(vec(a:K2_GetActorLocation()),d)
+end
+local function sphereTick(dt)
+ for i=#S.spheres,1,-1 do local s=S.spheres[i]
+  if valid(s.a) and s.kind=='sphere' then s.a.DamageValue=0 s.a.DamageCooldown=true end   -- the sphere looks for the player by itself and would report a hit of 0
+  if not valid(s.a) or s.kind=='railsphere' and S.now>=s.t then table.remove(S.spheres,i)
+  elseif S.now<s.t then                   -- fly out to the target
+   local p=vec(s.a:K2_GetActorLocation()) local left=s.t-S.now
+   if s.e and alive(s.e) then
+    local g=along(where(s.e),s.e.v,left) g={X=g.X+s.off.X,Y=g.Y+s.off.Y,Z=g.Z+s.off.Z} local d=sub(g,p) local k=math.min(1,dt/math.max(left,dt)) local step=len(d)*k
+    if step>400000*dt then k=k*400000*dt/step end p=along(p,d,k)
+   else p=along(p,s.dir,110000*dt) end
+   s.a:K2_SetActorLocation(p,false,{},true)
+  elseif S.now>s.t+SPHERE_LIFE then table.remove(S.spheres,i)
+  else
+   if S.now>=s.hit then s.hit=S.due(s.hit,0.25) local p=vec(s.a:K2_GetActorLocation())
+    for _,e in ipairs(S.list) do if len(sub(where(e),p))<SPHERE_RADIUS and alive(e) and hurt(e,CFG.sphere_damage*CFG.damage_scale) then S.count.sphereHits=S.count.sphereHits+1 end end
+   end
+  end
+ end
+end
+local OTHER={sphere='railsphere',railsphere='sphere'}
+local COUNT={sphere=CFG.sphere_count,railsphere=CFG.rail_sphere_count}
+local function sphereReady(kind) return COUNT[kind]>0 and S.now>=S.ready[kind] end
+local function fireSphere(kind)           -- kind nil: the two in turn
+ if not kind then kind=S.nextSphere if not sphereReady(kind) then kind=OTHER[kind] end end if not unlocked(3) or not sphereReady(kind) then return end
+ S.ready[kind]=S.now+CFG.sphere_reload if not S.od and S.phase<#CFG.phase_health then S.ready[OTHER[kind]]=S.ready[kind] end
+ S.nextSphere=OTHER[kind] sphereSalvo(kind,COUNT[kind])
+end
+-- Flares and the AoA limiter: the stock module key works the equipped one, the second key the other.
+local FLARES=0
+local function secondModule(down,pressed)
+ local p=S.pawn
+ if p.g_SelectedModule==FLARES then if down then p.HighGArm=true elseif S.armed2 then p.HighGArm=false end S.armed2=down
+ elseif pressed and S.now>=S.flareAt then S.flareAt=S.now+CFG.flare_reload local r=p.ModuleReady p:SpawnFlares() p.ModuleReady=r if S.od then S.od.flares=true end end
+end
+
+---------------------------------------------------------------- loadout: the stock BML-U and railgun slots carry the boss's versions
+local DB='/Game/ProjectWingman/Blueprints/Data/Weapons/DWeaponDB.DWeaponDB'
+local F={name='WeaponUIName_59_4D453EE94982AD0B4558838AA40B3F8C',about='WeaponDescription_61_6A4ADC544C3B00474002A69AFD2D7E57',range='LockonRange_38_7A3B2ED340660E1F3D42ABA8CA136486',reload='ReloadTime_23_EB555F2E40050CF5931AFC832699E576',ammo='WeaponAmmo_13_5462C65D40E2CA635C8CC18ACF26D88E',reloading='CurrentlyReloading_14_28C2B48C49CDA328C0677B8FA8EEA247',loaded='LoadedUp_17_157CD6464CFABED580725F85D58FDD95'}
+local function slots()
+ local r={} for k=1,4 do S.pawn['WeaponArray'..k]:ForEach(function(_,x) local w=x:get() if valid(w) then local n=w:GetClass():GetFName():ToString() if n=='WeaponBase_BMLAA_C' then r[#r+1]={k,'missile',w} elseif n=='WeaponBase_RailgunPod_C' then r[#r+1]={k,'rail',w} end end end) end return r
+end
+-- The stock railgun's 30 s reload keeps running when phase 2 shortens it: end it, so that the burst is ready at once.
+local function railReady()
+ for _,s in ipairs(slots()) do if s[2]=='rail' then local row=S.pawn.w_WeaponInventory[s[1]] if row[F.reloading]>0 then row[F.reloading]=0 row[F.loaded]=1 s[3].WeaponFired=false end end end
+end
+-- Weapon descriptions follow the language of the game's own ones: a translation pak leaves the language setting on English.
+local function about(en,zh)
+ local s=obj(DB):FindRow('MSSL')[F.about]:ToString() return text(s:find('[\228-\233][\128-\191][\128-\191]') and not s:find('\227[\129-\131]') and zh or en)   -- Chinese characters and no Japanese kana
+end
+-- Puts a weapon of the game's own table into the empty fourth slot. v: values that replace the table's; index 4 is the slot.
+-- S.fourth: the weapon in the slot is ours. If another mod has filled the slot, its weapon stays.
+local function fourthWeapon(row,v)
+ local p=S.pawn if #p.w_WeaponInventory>3 then log('fourth slot taken, no '..row) return end
+ p:Weapon_AddWeapon(obj(DB):FindRow(row),1,3,0) for k,x in pairs(v) do p.w_WeaponInventory[4][F[k]]=x end S.fourth,S.armed[4]=true,true   -- armed: the HUD shows its ammunition before it is first selected
+end
+-- Calls f(missile) once for every missile that leaves the launchers of slot k.
+local function launches(k,f)
+ S.pawn['WeaponArray'..k]:ForEach(function(i,x) local w,n=x:get(),k*10+i if valid(w) then local m=w.MissileRef
+  if not (valid(m) and m.s_launched) then S.taken[n]=nil elseif S.taken[n]~=m:GetAddress() then S.taken[n]=m:GetAddress() f(m) end
+ end end)
+end
+local function takeAway(m) m.g_BaseDamage=0 m:SetActorHiddenInGame(true) m:SetActorEnableCollision(false) m:DestroyMissile() end
+-- Boss version: from phase 3 the fourth slot fires the spheres, the two types in turn. It is loaded when one of them is ready.
+local function sphereSlot()
+ if S.od or not unlocked(3) then return end
+ if not S.orb then S.orb=true local has={} S.pawn.w_WeaponInventory:ForEach(function(_,x) has[x:get()[F.name]:ToString()]=true end)   -- a second weapon of a kind the aircraft has would join the first one's slot
+  fourthWeapon(has.HVSM and 'HISM' or 'HVSM',{name=text('ORB'),about=about('Cordium and railgun spheres','能量球与轨道炮球'),range=9000,ammo=1,reload=1}) end
+ if not S.fourth then return end
+ launches(4,function(m) takeAway(m) fireSphere() end)
+ local row=S.pawn.w_WeaponInventory[4] local n=(sphereReady('sphere') and 1 or 0)+(sphereReady('railsphere') and 1 or 0) local ready=n>0 if S.phase<#CFG.phase_health then n=math.min(n,1) end
+ S.pawn.WeaponArray4:ForEach(function(_,x) local w=x:get() if valid(w) then
+  row[F.ammo]=n row[F.reloading]=ready and 0 or 1 row[F.loaded]=ready and 1 or 0 w.WeaponFired=not ready if valid(w.MissileRef) and not w.MissileRef.s_launched then w.MissileRef:SetActorHiddenInGame(true) end
+ end end)
+end
+local function rearm()
+ for _,s in ipairs(slots()) do local k,kind,w=s[1],s[2],s[3]
+  if not S.armed[k] and (kind=='missile' or unlocked(2)) then S.armed[k]=true
+   local row=S.pawn.w_WeaponInventory[k] row[F.ammo]=CFG[kind=='missile' and 'missile_ammo' or 'railgun_ammo'] row[F.reload]=CFG[kind=='missile' and 'missile_reload' or 'railgun_reload']
+  end
+  if kind=='missile' then local v=w.SalvoRef if valid(v) and not v.w_Firing and (v.w_SalvoProjectileCount~=CFG.missile_count or v.w_ProjectileClass:GetAddress()~=obj(PATH.missile):GetAddress()) then v.w_SalvoProjectileCount=CFG.missile_count v.w_FireDelay=0.07 v.w_ProjectileClass=obj(PATH.missile) end end
+ end
+end
+
+---------------------------------------------------------------- phases
+-- The game ends the flight as soon as the real health reaches zero, so the aircraft carries a large reserve instead. Each
+-- tick takes the damage out of the current phase's bar (S.hp of S.full, shown on the HUD as 0-100%) and refills the reserve.
+local RESERVE=100000
+local function beginPhase(n)
+ S.phase=n S.full=CFG.phase_health[n] S.hp=S.full S.holdAt=nil S.pawn.g_Health=RESERVE
+ log('phase '..n)
+end
+local function smoke()                    -- the boss's two smoke trails of phase 4, moved from the wing to the tail to keep the view clear
+ local gs,fx,m=obj('/Script/Engine.Default__GameplayStatics'),obj(PATH.smoke),S.pawn.ThirdPersonModel
+ for _,v in ipairs{{-900,-180,0.4},{-900,180,0.6}} do gs:SpawnEmitterAttached(fx,m,FName('None'),{X=v[1],Y=v[2],Z=-250},{Pitch=0,Yaw=0,Roll=0},{X=v[3],Y=v[3],Z=v[3]},0,false,0,true) end
+end
+-- Visible phases: lights on the fin tips and the wing tips, the colour and length of the afterburner flame, a glow on the tail and one in the cockpit.
+local TIPS={{-1017,411,280,{0,0.12,0.22,0.4},0.09},{-1017,-411,280,{0,0.12,0.22,0.4},0.09},{-568,925,14,{0,0,0.12,0.25}},{-568,-925,14,{0,0,0.12,0.25}}}
+local GLOW={{R=1,G=0.8,B=0.6,A=1},{R=1,G=0.31,B=0,A=1},{R=1,G=0.1,B=0,A=1},{R=1,G=0,B=0.05,A=1}}
+local FLAME={{R=1,G=0.4,B=0.03,A=1},{R=0.9,G=0.12,B=0,A=1},{R=1,G=0.03,B=0.02,A=1},{R=1,G=0,B=0.05,A=1}}
+local LONG={{1,1},{1.25,1},{1.6,1.05},{2,1.15}}          -- length and width of the flame against the game's own
+local LAMP={{R=6,G=6,B=6,A=1},{R=6,G=6,B=6,A=1},{R=25,G=3,B=1,A=1},{R=60,G=1,B=1,A=1}}   -- the small lamps beside the engines
+local SHINE={{R=1,G=0.35,B=0.03,A=1},{R=1,G=0.35,B=0.03,A=1},{R=1,G=0.1,B=0.01,A=1},{R=1,G=0.01,B=0.02,A=1}}
+local LIGHTS={{-900,0,500,2000,{0,120000,260000,450000}},{700,0,60,300,{0,700,1300,2000}}}   -- place, reach, brightness by phase
+-- A flash carries a lens flare that ignores the actor's scale: size is its share of the screen (the game's own is 0.5).
+local function glow(a,size)
+ local f=a.ChildActor.ChildActor if not valid(f) then return end local e=f.LensFlare.Elements[1] e.BaseSizeX=size e.BaseSizeY=size f.LensFlare:SetHiddenInGame(true,false) f.LensFlare:SetHiddenInGame(false,false)
+ f.MaterialInstance:SetVectorParameterValue(FName('AnamorphicColor_01'),GLOW[math.min(S.phase,4)])
+end
+local function look()
+ if not CFG.phase_look then return end
+ local new=S.lookPhase~=S.phase S.lookPhase=S.phase
+ for i,v in ipairs(TIPS) do local size=S.od and S.phase==1 and v[5] or v[4][math.min(S.phase,4)]   -- v[5]: Overdrive's sentinels fire from the fin tips in phase 1 already
+  if size>0 then local a,made=S.tips[i]
+   if not valid(a) then a,made=flash(vec(S.pawn:K2_GetActorLocation()),0.1,1e6,S.pawn.ThirdPersonModel),true a:K2_SetActorRelativeLocation({X=v[1],Y=v[2],Z=v[3]},false,{},true) S.tips[i]=a end
+   if new or made then glow(a,size) end a:SetLifeSpan(3)
+  end
+ end
+ for i,v in ipairs(LIGHTS) do local n=math.min(S.phase,4) local bright=v[5][n]
+  if bright>0 then local a,made=S.lights[i]
+   if not valid(a) then made=true a=spawn('light',vec(S.pawn:K2_GetActorLocation()),{Pitch=0,Yaw=0,Roll=0},1,function(p) p.PointLightComponent:SetMobility(2) end) S.lights[i]=a
+    local l=a.PointLightComponent l:SetIntensityUnits(0) l:SetAttenuationRadius(v[4]) l:SetCastShadows(false)
+    a:K2_AttachToComponent(S.pawn.ThirdPersonModel,FName('None'),0,0,0,false) a:K2_SetActorRelativeLocation({X=v[1],Y=v[2],Z=v[3]},false,{},true)
+   end
+   if new or made then a.PointLightComponent:SetIntensity(bright) a.PointLightComponent:SetLightColor(SHINE[n],true) end a:SetLifeSpan(3)
+  end
+ end
+ if new then local n=math.min(S.phase,4) local k=LONG[n]
+  S.pawn.a_AfterburnersMesh:ForEach(function(i,x) local m=x:get() if valid(m) then local q=S.flame[i] if not q then q=vec(m.RelativeScale3D) S.flame[i]=q end m:SetRelativeScale3D({X=q.X*k[1],Y=q.Y*k[2],Z=q.Z*k[2]}) end end)
+  local h=S.pawn.ThirdPersonModel:GetMaterial(0) if valid(h) then h:SetVectorParameterValue(FName('EmissiveColor'),LAMP[n]) end
+ end
+ local c=new and FLAME[math.min(S.phase,4)]
+ if c then
+  S.pawn.a_AfterburnersMesh:ForEach(function(_,x) local m=x:get():GetMaterial(0) if valid(m) then m:SetVectorParameterValue(FName('BaseColor'),c) m:SetScalarParameterValue(FName('Multiplier'),750*S.phase) end end)
+  S.pawn.a_AfterburnerEmissive:ForEach(function(_,x) local m=x:get():GetMaterial(0) if valid(m) then m:SetVectorParameterValue(FName('InnerColor'),c) end end)
+ end
+end
+-- The standard livery gives way to the boss's; one that the player chose in the hangar stays.
+local function livery()
+ if not CFG.boss_livery then return end
+ for _,k in ipairs{'ThirdPersonModel','CockpitThirdPersonSkeletal'} do local c=S.pawn[k] local m=valid(c) and c:GetMaterial(0)
+  if m and valid(m) and m:GetClass():GetFName():ToString()=='MaterialInstanceDynamic' then local t=m:K2_GetTextureParameterValue(FName('Aircraft_BaseColor'))
+   if valid(t) and t:GetFName():ToString()=='PWMk1_01' then for _,q in ipairs{'Aircraft_BaseColor','Aircraft_AdvancedColor'} do m:SetTextureParameterValue(FName(q),obj(PATH.livery)) end end
+  end
+ end
+end
+-- A phase change widens the view for a moment. The game moves the same value: whatever it sets in the meantime is the value to go back to.
+local function kick()
+ if CFG.phase_kick<=0 then return end
+ local s,cam,base,set=S local on=s.kick s.kick=S.pawn:GetGameTimeSinceCreation() if on then return end   -- one is under way: it starts again. Two at once would take each other's values for the game's
+ local function back() if cam and valid(cam) then cam:SetFieldOfView(base) end cam=nil end
+ loop(10,function()
+  if S~=s or not valid(s.pawn) then back() s.kick=nil return true end
+  local t=s.pawn:GetGameTimeSinceCreation()-s.kick local c=s.pawn.c_ActiveCamera if t>0.9 or not valid(c) then back() s.kick=nil return true end
+  if cam and c:GetAddress()~=cam:GetAddress() then back() end
+  if not cam then cam,base=c,c.FieldOfView elseif math.abs(c.FieldOfView-set)>0.01 then base=c.FieldOfView end
+  local k=t<0.12 and t/0.12 or math.max(0,1-(t-0.12)/0.75) set=base+CFG.phase_kick*k*k*(3-2*k) c:SetFieldOfView(set)
+ end)
+end
+local function nextPhase()
+ beginPhase(S.phase+1) if S.phase==2 and not S.od then railReady() end S.nextArm=0 S.guard=S.now+CFG.guard_time S.ready={sphere=S.now,railsphere=S.now}
+ flash(vec(S.pawn:K2_GetActorLocation()),S.od and 3 or 6,2,S.pawn.RootComponent)
+ if CFG.phase_look then guard('phase show',function() if valid(S.pawn.Sonicboom) then S.pawn.Sonicboom:Activate(true) end kick() end) end
+ local r=S.pawn.ModuleReady S.pawn:SpawnFlares() S.pawn.ModuleReady=r
+ if S.phase==#CFG.phase_health then smoke() end
+ if S.od then S.od.shock=true end
+end
+
+---------------------------------------------------------------- flight set-up and tear-down
+local function lineUp() rearm() look() livery() end   -- twice a second
+local OD=dofile((CRIMSON_DIR or dir)..'overdrive.lua'){cfg=CFG,path=PATH,slugSpeed=SLUG_SPEED,log=log,guard=guard,valid=valid,vec=vec,sub=sub,along=along,dot=dot,len=len,unit=unit,rot=rot,randomDir=randomDir,lead=lead,
+ spawn=spawn,refresh=refresh,alive=alive,where=where,fix=fix,place=place,current=current,inFront=inFront,hurt=hurt,later=later,slug=slug,noTrace=noTrace,flash=flash,sound=sound,burst=burst,text=text,about=about,fields=F,fourthWeapon=fourthWeapon,launches=launches,takeAway=takeAway}
+local function setup(p,u,me)
+ S={pawn=p,unit=u,key=p:GetAddress(),name=me,now=p:GetGameTimeSinceCreation(),nextScan=0,list={},by={},jobs={},taken={},tips={},lights={},flame={},spheres={},missiles={},armed={},trails={},trailAt=0,busy=0,far=0,guard=0,nextArm=0,flareAt=0,nextSphere='sphere',ready={sphere=0,railsphere=0},
+  due=function(t,period) return (S.now-t<period and t or S.now)+period end,   -- when a repeated action is due again: counted from the last due time, so that its rate does not depend on the frame rate
+  count={burst=0,sphere=0,railsphere=0,sphereHits=0,sphereSlugs=0,missileHits=0,retargets=0,trailHits=0}}
+ if CRIMSON.mode=='overdrive' then OD.start(S) end beginPhase(1) log(CRIMSON.mode..' armed')
+end
+local function finish(why,clear)
+ local s=S if not s then return end
+ if clear then for _,x in ipairs(s.spheres) do if valid(x.a) then x.a:K2_DestroyActor() end end end
+ if clear then for _,l in ipairs{s.tips,s.lights} do for _,a in pairs(l) do if valid(a) then a:K2_DestroyActor() end end end end
+ if s.od then guard('blast end',OD.endBlasts,s) if clear then guard('overdrive end',OD.stop,s) end end
+ S=nil local c=s.count log(string.format('ended (%s): phase %d, missile hits %d, railgun bursts %d, spheres %d (%d hits), rail spheres %d (%d slugs), trail hits %d',why,s.phase,c.missileHits,c.burst,c.sphere,c.sphereHits,c.railsphere,c.sphereSlugs,c.trailHits)..(s.od and OD.report(s) or ''))
+end
+CRIMSON.stop=function() finish('reload',true) end
+CRIMSON.toggle=function(mode) CRIMSON.mode=CRIMSON.mode==mode and 'stock' or mode CRIMSON.notice=os.clock()+4 log(CRIMSON.mode..' from the next flight') end
+
+local held={}                             -- keys are read from the game, so mouse buttons and gamepads work and other windows do not
+local function key(name) local d=false for _,k in ipairs(CFG[name]) do if pc:IsInputKeyDown({KeyName=FName(k)}) then d=true end end local first=d and not held[name] held[name]=d return d,first end
+local function flightKeys()
+ local _,p=key('sphere_keys') if p then fireSphere('sphere') end
+ _,p=key('rail_sphere_keys') if p then fireSphere('railsphere') end
+ secondModule(key('second_module_keys'))
+ local d,q=key('next_phase_keys') if q then S.holdAt=S.now elseif not d then S.holdAt=nil end
+ if S.holdAt and S.now-S.holdAt>=1 and S.phase<#CFG.phase_health then S.holdAt=nil nextPhase() end
+end
+
+-- The game's own target switch never returns when its list holds the same unit twice and nothing else, which happened once
+-- in the boss fight: keep the entries unique. The game switches a moment after a new list arrives, so once per tick is enough.
+local function uniqueTargets()
+ local L=S.pawn.t_TargetList local n=#L if n<2 then return end
+ local seen,R={},{} for i=1,n do local u=L[i] local k=valid(u) and u:GetAddress() if k and not seen[k] then seen[k]=true R[#R+1]=u end end
+ if #R<n then L:Empty() for i,u in ipairs(R) do L[i]=u end
+  S.pawn.t_TargetIndex=math.max(0,math.min(S.pawn.t_TargetIndex,#R-1)) log('removed '..(n-#R)..' repeated targets') end
+end
+
+local parked                              -- the flight whose aircraft the player has lost; it goes on if the same aircraft comes back
+local flown                               -- the aircraft whose flight has begun; a new mode applies from the next one
+local function name(p) return p:GetAddress()..' '..p:GetFName():ToString() end   -- a new aircraft can get the old one's address, but its name has a number of its own
+local function tick()
+ local p=player() local me=p and name(p)
+ if S and me~=S.name then local s=S finish('aircraft gone') if not p then parked=s end end
+ if p then
+  if me~=flown then flown=nil end
+  if parked then if flown then S=parked log('flight goes on in phase '..S.phase) if S.od then guard('missile list',OD.missiles,S) end end parked=nil end
+ end
+ if valid(pc) then                        -- in the menus and the hangar too
+  local _,b=key('boss_mode_keys') if b then CRIMSON.toggle('boss') end
+  local _,o=key('overdrive_mode_keys') if o then CRIMSON.toggle('overdrive') end
+ end
+ if not p then return end
+ if not S then
+  if flown or p.g_IsDestroyed or not p:IsPlayerControlled() or not (p.g_Health>0) then return end
+  local u=p.t_PlayerGameUnitRef if not valid(u) then return end
+  flown=me if CRIMSON.mode~='stock' and isMk1(p) then local h=p.g_Health if not guard('set-up',setup,p,u,me) then S=nil p.g_Health=h log('set-up failed: this flight stays stock') end end return
+ end
+ if p.g_IsDestroyed then finish('crashed',true) return end
+ local now=p:GetGameTimeSinceCreation() local dt=now-S.now if dt<=0 then return end S.now=now
+ local d=RESERVE-p.g_Health if d~=0 then p.g_Health=RESERVE end
+ if d>0 and d<RESERVE/2 and now>=S.guard then   -- more than that is the game resetting the health, not a hit
+  S.hp=S.hp-d
+  if S.hp<0.1 then                         -- the game's health is a 32-bit number, so the sum of many hits can miss 0 by a little
+   if S.phase<#CFG.phase_health then guard('phase',nextPhase)
+   else p.g_Health=1 finish('destroyed',true) p:ApplyHit(10000,p,0) return end
+  end
+ end
+ guard('targets',uniqueTargets)
+ guard('keys',flightKeys)
+ if now>=S.nextArm then S.nextArm=now+0.5 guard('loadout',lineUp) end guard('sphere slot',sphereSlot)
+ if now<S.busy then refresh() track() elseif #S.list>0 then S.list,S.by,S.nextScan={},{},0 end   -- the next weapon must scan at once
+ for i=#S.jobs,1,-1 do local j=S.jobs[i] if now>=j.t then table.remove(S.jobs,i) guard('weapon',j.f) end end
+ guard('missiles',missileTick) guard('spheres',sphereTick,math.min(dt,0.2)) guard('trails',trailTick)
+ if S.od then OD.tick(S,math.min(dt,0.2)) end
+end
+loop(20,function() guard('tick',tick) CRIMSON.S=S end)
+
+-- The stock railgun charges for about a second and then fires one slug; from phase 2 that slug becomes the boss's burst.
+RegisterBeginPlayPostHook(function(ctx)
+ if GEN~=CRIMSON_GEN or not S or S.mine then return end
+ local a=ctx:get() if not valid(a) then return end local n=a:GetClass():GetFName():ToString()
+ if S.od then guard('overdrive spawn',OD.spawned,S,a,n) end
+ if n~='MISSILE_MICRO_C' and n~='RAILGUN_PLAYER_C' and n~='RAILGUN_C' and not (S.od and n:find('^C[Aa][Nn][Nn][Oo][Nn]')) then return end
+ local i=a.Instigator if not valid(i) or i:GetAddress()~=S.key then return end
+ if n=='MISSILE_MICRO_C' then guard('missile',missileStart,a)
+ elseif n=='RAILGUN_C' then guard('sphere slug',sphereSlug,a)
+ elseif n:find('^C') then guard('beam',OD.shell,S,a)
+ elseif unlocked(2) then a.g_BaseDamage=0 a:SetActorHiddenInGame(true) a:SetLifeSpan(0.01) guard('burst',railBurst) end
+end)
+
+-- The hangar lists an aircraft that has a row in the campaign's aircraft table and counts as owned in the save's list. While a hangar is
+-- open the PW-Mk.I has both; when it closes, the list gets its own values back, so a save made after that keeps what the player really bought.
+local OWN={'Available_13_151B4E874870581E1847F2A7CB292434','Unlocked_8_9F7AE5304E6EAA8ED32E01894A5FF6DA','Purchased_9_A1BC0C5C432BC6913F497CAAFD11D2ED','Sellable_7_42BA48434BE0B11F3C3F58AB7A6766CD'}
+local ROW,ID='PW-001','ID_11_774E60644124D70E564C2B81BD8A3830'
+local hangar
+local function owned(gi,add)
+ local L=gi.CD_AircraftUnlock for i=1,#L do if L[i][ID]:ToString()==ROW then return L[i] end end
+ if add then local e=L[#L+1] e[ID]=ROW for _,k in ipairs(OWN) do e[k]=false end return e end
+end
+local function closeHangar() local e=hangar and valid(hangar.gi) and owned(hangar.gi) if e then for i,k in ipairs(OWN) do e[k]=hangar.was[i] end end hangar=nil end
+local function openHangar(a)
+ closeHangar() local gi=FindFirstOf('WingmanInstance_C') local T=gi.CM_ActiveAircraftDataTable
+ local r=T:FindRow(ROW) if not r then T:AddRow(ROW,obj('/Game/ProjectWingman/Blueprints/Data/AircraftData/DB_Aircraft.DB_Aircraft'):FindRow(ROW)) end
+ local e=owned(gi,true) if e[OWN[3]] then return end                     -- bought in the game: nothing to do
+ hangar={a=a,gi=gi,was={}} for i,k in ipairs(OWN) do hangar.was[i]=e[k] e[k]=i<4 end   -- not for sale: it cost nothing
+end
+if CFG.unlock_aircraft then
+ RegisterBeginPlayPreHook(function(ctx)
+  if GEN~=CRIMSON_GEN then return end
+  local a=ctx:get() if valid(a) and a:GetClass():GetFName():ToString()=='HangarActor_C' then guard('hangar',openHangar,a) end
+ end)
+ loop(200,function() if hangar and not valid(hangar.a) then guard('hangar',closeHangar) end end)
+end
+
+---------------------------------------------------------------- HUD: the fourth slot, the phase above the health bar and a line with the extra weapons
+local function put(t,s) if valid(t) and t:GetText():ToString()~=s then t:SetText(text(s)) end end
+local function wait(kind) if COUNT[kind]==0 then return '-' end local t=S.ready[kind]-S.now return t>0 and tostring(math.ceil(t)) or 'OK' end
+local function line(ui,name,size,x,y,s,c)  -- a text of our own in the weapon panel: right-aligned at x,y from the lower right corner
+ local pan=ui.WeaponName4:GetParent() local n=pan:GetChildrenCount() local t for i=n-1,0,-1 do local o=pan:GetChildAt(i) if o:GetFName():ToString()==name then t=o break end end
+ if not t then t=StaticConstructObject(StaticFindObject('/Script/UMG.TextBlock'),ui.WidgetTree,FName(name)) t.Font=ui.WeaponName4.Font t.Font.Size=size
+  local at,slot=ui.WeaponName4.Slot:GetAnchors(),pan:AddChildToCanvas(t) slot:SetAnchors(at) slot:SetAlignment({X=1,Y=1}) slot:SetAutoSize(true) slot:SetPosition({X=x,Y=y})
+ end
+ put(t,s) t:SetColorAndOpacity({SpecifiedColor=c,ColorUseRule=0})
+end
+-- The first-person HUD writes the real health into its own text every frame: hide that text and show the bar's percentage in its place.
+local function cockpit(ui)
+ local h=ui.HealthVar if not valid(h) then return end local pan=h:GetParent() local t for i=pan:GetChildrenCount()-1,0,-1 do local o=pan:GetChildAt(i) if o:GetFName():ToString()=='CrimsonMk1Health' then t=o break end end
+ if not S then if t then t:SetVisibility(1) h:SetVisibility(0) end return end
+ if not t then t=StaticConstructObject(StaticFindObject('/Script/UMG.TextBlock'),ui.WidgetTree,FName('CrimsonMk1Health')) t.Font=h.Font
+  local a,b=h.Slot,pan:AddChildToCanvas(t) b:SetAnchors(a:GetAnchors()) b:SetAlignment(a:GetAlignment()) b:SetSize(a:GetSize()) b:SetPosition(a:GetPosition())
+ end
+ h:SetVisibility(1) t:SetVisibility(0) put(t,string.format('%d',math.ceil(100*S.hp/S.full))) t:SetColorAndOpacity(h.ColorAndOpacity)
+end
+local cockpits=false                      -- true while first-person HUDs show the mod's text
+local WHITE={R=1,G=0.9,B=0.78,A=1}
+local COLOR={WHITE,{R=1,G=0.6,B=0.05,A=1},{R=1,G=0.2,B=0.01,A=1},{R=1,G=0.01,B=0.04,A=1}}
+local LABEL={boss='BOSS',overdrive='OVDRV',stock='STOCK'}
+local borrowed={}                         -- widget name -> the game's own text of the module label while the mod uses that label
+loop(250,function() guard('hud',function()
+ local on=CRIMSON.notice and os.clock()<CRIMSON.notice
+ local flares=S and S.flareAt-S.now or 0
+ if S and not valid(S.pawn) or not S and not on and not next(borrowed) and not cockpits then return end
+ local own={}
+ for _,ui in ipairs(FindAllOf('UI_Status_C') or {}) do if valid(ui) and valid(ui.TextBlock_157) and ui:GetFullName():find('UI_MAIN_C_',1,true) then
+  if S then
+   local extra={} if unlocked(3) then extra={'C-ORB '..wait('sphere'),'R-ORB '..wait('railsphere')} end
+   if S.od then extra[#extra+1]=OD.hud(S) end
+   if S.pawn.g_SelectedModule==FLARES then extra[#extra+1]=S.armed2 and 'AOA ON' or 'AOA' else extra[#extra+1]='FLR '..(flares>0 and math.ceil(flares) or 'OK') end   -- the module on the second key
+   line(ui,'CrimsonMk1Extra',15,-10,34,table.concat(extra,'   '),WHITE) line(ui,'CrimsonMk1Phase',16,-236,-47,'PHASE '..S.phase,COLOR[math.min(S.phase,4)])
+   if S.od then put(ui.WeaponName1,'ORS') end if S.fourth then put(ui.WeaponName4,S.od and 'EUBM' or 'ORB') end
+   put(ui.HealthPercentage,string.format('%d',math.ceil(100*S.hp/S.full))) local low=S.hp<=0.3*S.full
+   ui.HealthBarIndicator:SetPercent(S.hp/S.full) ui.HealthBarIndicator:SetFillColorAndOpacity({R=1,G=low and 0.11 or 1,B=low and 0.1 or 1,A=1})
+   for i in pairs(S.armed) do put(ui['Ammo'..i],string.format('%d',S.pawn.w_WeaponInventory[i][F.ammo])) end
+  end
+  local k=ui:GetFullName() local was=borrowed[k]
+  if on then own[k]=was or ui.TextBlock_157:GetText():ToString()
+   put(ui.TextBlock_157,'NEXT: '..LABEL[CRIMSON.mode]) ui.CooldownIndicator:SetVisibility(2)
+  elseif was then put(ui.TextBlock_157,was) ui.CooldownIndicator:SetVisibility(0) end
+ end end
+ if S or cockpits then cockpits=S~=nil for _,ui in ipairs(FindAllOf('UI_HUDOverall_C') or {}) do if valid(ui) then cockpit(ui) end end end
+ borrowed=own
+end) end)
+-- The hangar shows the mode in the line under the aircraft's name.
+local HANGAR={boss='BOSS',overdrive='OVERDRIVE',stock='Prototype'}
+loop(250,function() guard('hangar',function()
+ if not valid(pc) or not valid(pc:K2_GetPawn()) or pc:K2_GetPawn():GetClass():GetFName():ToString()~='HangarActor_C' then return end
+ for _,ui in ipairs(FindAllOf('HangarStat_C') or {}) do if valid(ui) and valid(ui.TextBlock_36) and ui.TextBlock_36:GetText():ToString()=='PW-Mk.I' then put(ui.TextBlock_37,HANGAR[CRIMSON.mode]) end end
+end) end)
+-- Going to Frontline 59 or back replaces the whole world, the player controller included: let go of everything while it still exists.
+RegisterLoadMapPreHook(function()
+ if GEN~=CRIMSON_GEN then return end
+ guard('level left',finish,'level left',true) guard('hangar',closeHangar) pc,pcTime,parked,flown=nil,nil,nil,nil CRIMSON.S=nil
+end)
+CRIMSON.fire=function(kind) if S then fireSphere(kind) end end
+CRIMSON.nextPhase=function() if S and S.phase<#CFG.phase_health then nextPhase() end end
+log('loaded')

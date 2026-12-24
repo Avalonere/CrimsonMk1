@@ -1,0 +1,56 @@
+-- Crimson Mk.I settings. Edit, save, restart the game.
+-- Key names are Unreal's: letters A-Z, One Two Three, F1, ThumbMouseButton, ThumbMouseButton2, MiddleMouseButton, Gamepad_DPad_Down ...
+-- Each action takes a list of keys; {} switches the action off.
+return {
+ start_mode='boss',                               -- 'boss', 'overdrive' or 'stock'
+ unlock_aircraft=true,                            -- the PW-Mk.I is in the hangar of the campaign and of Frontline 59 from the first mission, free; false: as in the stock game
+ boss_mode_keys={'F7'},                           -- boss version on or off, from the next flight on
+ overdrive_mode_keys={'F6'},                      -- Overdrive on or off, from the next flight on
+
+ sphere_keys={'G'},                               -- Cordium spheres (phase 3 on)
+ rail_sphere_keys={'B'},                          -- railgun spheres (phase 3 on)
+ second_module_keys={'N','ThumbMouseButton'},     -- the module you did not equip: flares, or the AoA limiter (hold)
+ next_phase_keys={'K'},                           -- hold for 1 s: give up the current health bar and start the next phase
+
+ -- The boss has four health bars; losing one starts the next phase and unlocks more weapons.
+ -- 750 is the boss's own value on Mercenary difficulty.
+ phase_health={750,750,750,750},
+ unlock_all_weapons=false,                        -- true: every weapon works from phase 1
+ phase_look=true,                                 -- lights, glow and the engine flame show the phase
+ phase_kick=10,                                   -- degrees by which the view widens for a moment at a phase change; 0 = none
+ boss_livery=true,                                -- the boss's dark red livery in place of the standard one; another livery chosen in the hangar stays
+ guard_time=4,                                    -- seconds without damage after a phase change
+
+ -- Damage per hit = the boss's own value on Mercenary x damage_scale. 1 is the exact boss.
+ damage_scale=2,
+ missile_damage=2.5, slug_damage=10, sphere_damage=2,
+ trail_damage=2,                                  -- per second, to an enemy on the trail of a railgun slug; 0 = none
+ missile_fuse=30,                                 -- metres from the target at which a micro-missile explodes
+ missile_turn=20,                                 -- degrees per second a micro-missile turns towards its target from 1 s after the launch, in place of the game's own guidance; 0 = leave it to the game
+
+ missile_count=15, missile_reload=5, missile_ammo=200,
+ railgun_slugs=6,  railgun_reload=5.3, railgun_ammo=120,     -- the burst replaces the stock railgun from phase 2
+ sphere_count=7, rail_sphere_count=9,
+ sphere_reload=18.5,                              -- shared by both sphere types in phase 3, separate in phase 4
+ sound_volume=1,                                  -- the sounds of launching spheres and orbital strikes; 0 = none
+ flare_reload=20,                                 -- for flares on the second-module key
+
+ -- Overdrive only. Damage here is final: damage_scale does not apply. Distances are metres, times are seconds.
+ -- {a,b,c,d} = the value in phases 1 to 4; a single number there applies to all phases.
+ overdrive={
+  nuke_count=4, nuke_reload=30, nuke_damage=300, nuke_radius=1500, nuke_range=8000, nuke_flight=16,
+  nuke_haze=6, nuke_fade=4,                                      -- how long the blast colours the screen, and fades out
+  strike_slugs=5, strike_damage=25, strike_height=3000,          -- the orbital strike that replaces the STDM
+  strike_range=5000,                                             -- lock-on range
+  strike_ammo=60, strike_reload=12,                              -- strikes, and seconds until each of the two launchers is ready again
+  missile_damage=15, missile_fuse=60,                            -- BML-U missiles
+  beam_damage=60, beam_range=4000, beam_width={1,1.5,2,3},       -- damage per second
+  beam_assist=5,                                                 -- degrees within which the beam bends to a target
+  beam_seconds={4,5,6,8}, beam_recharge={8,7,6,4},                               -- full charge lasts / returns in
+  sentinel_range=2000, sentinel_damage=8, sentinel_reload={2,1.6,1.2,0.8},   -- each of the two beams from the fin tips
+  sentinel_defence=1200, sentinel_defence_reload={5,4,3,2},      -- missiles aimed at you, shot down inside this distance
+  shock_radius=1500,                                             -- a phase change destroys the enemy missiles inside this distance
+  shock_damage=30, shock_damage_radius=600,                      -- and hurts the enemies inside this one
+  flak_bursts={0,6,8,10}, flak_damage=10, flak_radius=120, flak_seconds=3,   -- flares leave bursts behind the tail
+ },
+}
