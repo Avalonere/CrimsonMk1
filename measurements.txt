@@ -62,3 +62,15 @@ Cordium salvo when it opens, C_M20, test PC. Distance from each sphere to the ne
  7 fighters within about 400 m: 371 396 371 1399 1160 926 926 m, 5.7 volumes, 7 of 7 destroyed (one sphere on every target: 171-203 m, 2.1 volumes, 7 of 7)
  3 fighters 1.5 km apart: 903-1423 m, 6.7 volumes
  1 fighter: 848-1215 m, 6.6 volumes
+
+Hits on one freely flying AI fighter, C_M20, test PC in slow motion (fps = frames per second of game time), everybody else far away
+ boss version's missiles, 1.5 km ahead, per volley of 15: 14 15 15 at 47 fps; 7 0 5 5 at 34 fps
+ Overdrive's missiles, 1.5 km ahead, per volley of 24: 24 14 19 24 at 61 fps
+ railgun slugs, per burst of 6, 36-45 fps: 0.6 km 6 6 6 6; 1.2 km 6 6 0 6 0; 2 km 0 3 0 0; 4 km 2 1 0 0
+Flight of a micro-missile: 259 m/s at the launch, 494 after 3 s, 902 after 8 s, when it ends 4460 m from its start
+
+One shot at a group, destroyed. "Before": missiles shared out for 50% hits, Overdrive's volley 15; a burst stays on its target until that is destroyed; sphere slugs on the enemy's side
+ boss version's missiles, 7 fighters at 1.5 km: before 1, now 2 (15 missiles are worth 2.1 fighters)
+ Overdrive's missiles, 7 fighters at 1.5 km: before 3, now 7
+ railgun burst, 8 ground units (10 health) held at 2 km: before 1, now 6
+ railgun spheres, 8 ground units held at 2.5 km: before 0, now 8; fighters: before 0 of 3, now 4 of 7

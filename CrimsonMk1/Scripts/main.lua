@@ -37,8 +37,7 @@ local SPHERE_RADIUS=62500                 -- visible radius of a full-size spher
 local SPHERE_ARM=4                        -- seconds a sphere travels before it bursts
 local RAIL_ARM=5.3                      -- the same for a railgun sphere
 local SPHERE_LIFE=13                      -- seconds a burst sphere keeps hurting
-local RANGE=900000
-local MISSILE_RANGE=500000
+local RANGE=900000                        -- the BML-U's stock lock-on range
 
 ---------------------------------------------------------------- maths
 local function vec(v) return {X=v.X,Y=v.Y,Z=v.Z} end
@@ -128,8 +127,9 @@ end
 local function later(delay,f) S.jobs[#S.jobs+1]={t=S.now+delay,f=f} end
 
 ---------------------------------------------------------------- weapons
+local function scale() return S.od and CFG.overdrive.damage_scale or CFG.damage_scale end
 local function slug(from,d,damage)
- S.mine=true local ok,a=pcall(spawn,'slug',from,rot(d),1,function(p) p.g_Team=S.pawn.g_Team p.g_Owner=S.unit p.g_BaseDamage=damage or CFG.slug_damage*CFG.damage_scale end) S.mine=false assert(ok,a) return a
+ S.mine=true local ok,a=pcall(spawn,'slug',from,rot(d),1,function(p) p.g_Team=S.pawn.g_Team p.g_Owner=S.unit p.g_BaseDamage=damage or CFG.slug_damage*scale() end) S.mine=false assert(ok,a) return a
 end
 local function noTrace(a) if valid(a.RailgunStartRef) then a.RailgunStartRef:K2_DestroyActor() end end   -- without the red line that marks a slug's path on the radar for 20 s
 -- The game lets a slug's trail hurt only the player: 2 damage a second to whoever is on it, for 5.9 s. This does the same to enemies.
@@ -151,7 +151,7 @@ local function trailTick()
       local pass=r.t+k/SLUG_SPEED local ago=S.now-pass if ago<0.3 and len(sub(side,along(along({X=0,Y=0,Z=0},e.v,ago),r.d,-dot(e.v,r.d)*ago)))<2700 then w.at=pass end   -- where it was as the slug passed
      end
      local step=sub(side,old) local q=dot(step,step) q=q>0 and math.max(0,math.min(1,-dot(old,step)/q)) or 1   -- a fast target crosses the trail between two checks
-     if S.now-w.at>=1 and len(along(old,step,q))<=TRAIL_RADIUS and hurt(e,CFG.trail_damage*CFG.damage_scale,true) then w.at=S.now S.count.trailHits=S.count.trailHits+1 end
+     if S.now-w.at>=1 and len(along(old,step,q))<=TRAIL_RADIUS and hurt(e,CFG.trail_damage*scale(),true) then w.at=S.now S.count.trailHits=S.count.trailHits+1 end
     end
    end end
   end
@@ -171,31 +171,45 @@ local function below(at)
  local found=obj('/Script/Engine.Default__KismetSystemLibrary'):LineTraceSingle(S.pawn,at,along(at,down,4500),0,false,{S.pawn},0,hit,true,{R=0,G=0,B=0,A=0},{R=0,G=0,B=0,A=0},0)
  return along(at,down,found and math.max(0,(hit.OutHit or hit).Distance-1500) or 3000)
 end
+-- Slugs fly for seconds, so those on their way count as well: an enemy gets as many as should destroy it, then the next one in L gets them.
+-- Once every enemy has enough, the rest go to the least covered one.
+-- A fighter turns away from most slugs, so it is worth a whole burst beyond a kilometre or two; other units rarely move out of the way.
+local function slugHits(e,d) return e.a:GetClass():GetFName():ToString():find('Fighter',1,true) and math.max(0.12,math.min(0.9,60000/d)) or 0.9 end
+local function share(L,from)
+ local due={} for i=#S.shots,1,-1 do local q=S.shots[i] if S.now>q.t then table.remove(S.shots,i) else due[q.e]=(due[q.e] or 0)+1 end end
+ local best,bs for _,e in ipairs(L) do local s=due[e] and due[e]*CFG.slug_damage*scale()*slugHits(e,len(sub(where(e),from)))/e.a.g_Health or 0 if s<1 then best=e break end if not bs or s<bs then best,bs=e,s end end
+ if best then S.shots[#S.shots+1]={e=best,t=S.now+len(sub(where(best),from))/SLUG_SPEED+0.2} end return best
+end
 local function noseShot()
  local o,f=vec(S.pawn:K2_GetActorLocation()),vec(S.pawn:GetActorForwardVector()) local from=below(along(o,f,1500)) local d=f
- local e=S.aim if not (e and alive(e)) then e=inFront(1,25,nil,true)[1] S.aim=e end
+ local e=share(inFront(20,25,nil,true),from)
  if e then local a=unit(sub(lead(from,where(e),e.v,SLUG_SPEED),from)) if dot(a,f)>math.cos(math.rad(25)) then d=a end end
  slug(from,d) trail(from,d)
 end
 local function railBurst()                -- replaces the stock single shot
- S.count.burst=S.count.burst+1 S.aim=nil S.busy=math.max(S.busy,S.now+2+CFG.railgun_slugs*0.21)
+ S.count.burst=S.count.burst+1 S.busy=math.max(S.busy,S.now+2+CFG.railgun_slugs*0.21)
  for i=0,CFG.railgun_slugs-1 do later(i*0.21,noseShot) end
 end
 
 -- The boss's missiles home on the player without a lock, so each one gets a target here. In a turning fight they pass
 -- within metres of a fighter without touching it; the fuse explodes them at their closest point.
 local function missileDamage() return S.od and CFG.overdrive.missile_damage or CFG.missile_damage*CFG.damage_scale end
--- About half the missiles hit. A target gets missiles until that half would destroy it, then the next target gets them:
+local MISSILE_HITS=0.8                    -- share of the missiles that are expected to hit
+local MISSILE_REACH=450000                -- how far one flies
+-- A target gets missiles until those expected to hit would destroy it, then the next target gets them:
 -- the selected one first, then those nearest the nose. Once every target has enough, the rest go to the least covered one.
 local function assign(m,L)
  local due={} for _,o in ipairs(S.missiles) do if o~=m and o.e then due[o.e]=(due[o.e] or 0)+1 end end
- local best,bs for _,e in ipairs(L) do local s=(due[e] or 0)*missileDamage()*0.5/e.a.g_Health if s<1 then best=e break end if not bs or s<bs then best,bs=e,s end end
+ local best,bs for _,e in ipairs(L) do local s=(due[e] or 0)*missileDamage()*MISSILE_HITS/e.a.g_Health if s<1 then best=e break end if not bs or s<bs then best,bs=e,s end end
  m.e,m.rel=best,nil if best then m.a.t_Target=best.u m.a.t_TargetAvail=true end return best
+end
+local function reachable(L)               -- those a missile can catch before it burns out after 8 s; if there are none, all
+ local o=vec(S.pawn:K2_GetActorLocation()) local R={} for _,e in ipairs(L) do if len(sub(along(where(e),e.v,8),o))<MISSILE_REACH then R[#R+1]=e end end return #R>0 and R or L
 end
 local function missileStart(a)
  refresh() S.busy=math.max(S.busy,S.now+12) a.g_BaseDamage=missileDamage() a:SetLifeSpan(12)
  local m={a=a,t=S.now+0.3,stop=S.now+10,look=0} S.missiles[#S.missiles+1]=m
- local L={} for _,e in ipairs(inFront(20,45)) do if e.d<MISSILE_RANGE*1.5 then L[#L+1]=e end end assign(m,L)
+ assign(m,reachable(inFront(40,45)))
 end
 local function retarget(m)                -- the target is gone: take another one the missile can still turn to
  if S.now<m.look then return end m.look=S.now+0.3
@@ -265,9 +279,12 @@ end
 -- A rail sphere fires five slugs by itself, always at the player: turn each one to an enemy as it appears.
 local function sphereSlug(a)
  refresh() local from=vec(a:K2_GetActorLocation())
- local best,bd for _,e in ipairs(S.list) do if alive(e) then local d=len(sub(where(e),from)) if d<500000 and d>2000 then d=d*(0.6+0.8*math.random()) if not bd or d<bd then best,bd=e,d end end end end
+ local L={} for _,e in ipairs(S.list) do if alive(e) then local d=len(sub(where(e),from)) if d<500000 and d>2000 then L[#L+1]={e=e,d=d*(0.6+0.8*math.random())} end end end
+ table.sort(L,function(p,q) return p.d<q.d end) for i,x in ipairs(L) do L[i]=x.e end local best=share(L,from)
  local d=best and unit(sub(lead(from,where(best),best.v,SLUG_SPEED),from)) or randomDir()
- noTrace(a) a:K2_SetActorRotation(rot(d),true) a.g_BaseDamage=CFG.slug_damage*CFG.damage_scale a.g_Team=S.pawn.g_Team a.g_Owner=S.unit S.count.sphereSlugs=S.count.sphereSlugs+1 trail(vec(a:K2_GetActorLocation()),d)
+ noTrace(a) a:K2_SetActorRotation(rot(d),true)
+ later(0,function() if valid(a) then a.g_BaseDamage=CFG.slug_damage*scale() a.g_Team=S.pawn.g_Team a.g_Owner=S.unit end end)   -- a tick later: the sphere writes its own side (the enemy's) and damage after this call
+ S.count.sphereSlugs=S.count.sphereSlugs+1 trail(vec(a:K2_GetActorLocation()),d)
 end
 local function sphereTick(dt)
  for i=#S.spheres,1,-1 do local s=S.spheres[i]
@@ -283,7 +300,7 @@ local function sphereTick(dt)
   elseif S.now>s.t+SPHERE_LIFE then table.remove(S.spheres,i)
   else
    if S.now>=s.hit then s.hit=S.due(s.hit,0.25) local p=vec(s.a:K2_GetActorLocation())
-    for _,e in ipairs(S.list) do if len(sub(where(e),p))<SPHERE_RADIUS and alive(e) and hurt(e,CFG.sphere_damage*CFG.damage_scale) then S.count.sphereHits=S.count.sphereHits+1 end end
+    for _,e in ipairs(S.list) do if len(sub(where(e),p))<SPHERE_RADIUS and alive(e) and hurt(e,CFG.sphere_damage*scale()) then S.count.sphereHits=S.count.sphereHits+1 end end
    end
   end
  end
@@ -306,7 +323,7 @@ end
 
 ---------------------------------------------------------------- loadout: the stock BML-U and railgun slots carry the boss's versions
 local DB='/Game/ProjectWingman/Blueprints/Data/Weapons/DWeaponDB.DWeaponDB'
-local F={name='WeaponUIName_59_4D453EE94982AD0B4558838AA40B3F8C',about='WeaponDescription_61_6A4ADC544C3B00474002A69AFD2D7E57',range='LockonRange_38_7A3B2ED340660E1F3D42ABA8CA136486',reload='ReloadTime_23_EB555F2E40050CF5931AFC832699E576',ammo='WeaponAmmo_13_5462C65D40E2CA635C8CC18ACF26D88E',reloading='CurrentlyReloading_14_28C2B48C49CDA328C0677B8FA8EEA247',loaded='LoadedUp_17_157CD6464CFABED580725F85D58FDD95'}
+local F={name='WeaponUIName_59_4D453EE94982AD0B4558838AA40B3F8C',about='WeaponDescription_61_6A4ADC544C3B00474002A69AFD2D7E57',range='LockonRange_38_7A3B2ED340660E1F3D42ABA8CA136486',reload='ReloadTime_23_EB555F2E40050CF5931AFC832699E576',ammo='WeaponAmmo_13_5462C65D40E2CA635C8CC18ACF26D88E',reloading='CurrentlyReloading_14_28C2B48C49CDA328C0677B8FA8EEA247',loaded='LoadedUp_17_157CD6464CFABED580725F85D58FDD95',launchers='WeaponArrayLength_53_F663C89E48771F2308AF1F83BF263B68'}
 local function slots()
  local r={} for k=1,4 do S.pawn['WeaponArray'..k]:ForEach(function(_,x) local w=x:get() if valid(w) then local n=w:GetClass():GetFName():ToString() if n=='WeaponBase_BMLAA_C' then r[#r+1]={k,'missile',w} elseif n=='WeaponBase_RailgunPod_C' then r[#r+1]={k,'rail',w} end end end) end return r
 end
@@ -323,6 +340,13 @@ end
 local function fourthWeapon(row,v)
  local p=S.pawn if #p.w_WeaponInventory>3 then log('fourth slot taken, no '..row) return end
  p:Weapon_AddWeapon(obj(DB):FindRow(row),1,3,0) for k,x in pairs(v) do p.w_WeaponInventory[4][F[k]]=x end S.fourth,S.armed[4]=true,true   -- armed: the HUD shows its ammunition before it is first selected
+end
+-- Leaves slot 1 with one launcher instead of two. The game fires them in turn, so the counter goes back to the first.
+local function oneLauncher(row)
+ local p=S.pawn local L={} p.WeaponArray1:ForEach(function(_,x) L[#L+1]=x:get() end) if #L<2 then return end
+ for _,w in ipairs(L) do if not valid(w) or w:GetClass():GetFName():ToString()~='WeaponBase_MSSL_C' then log('slot 1 holds another weapon, launchers unchanged') return end end
+ local new=obj(DB):FindRow(row) p.WeaponArray1:Empty() for _,w in ipairs(L) do if valid(w.MissileRef) then w.MissileRef:K2_DestroyActor() end w:K2_DestroyActor() end
+ p:Weapon_AddWeapon(new,1,0,0) local r=p.w_WeaponInventory[1] r[F.launchers],r[F.loaded],r[F.reloading]=1,1,0 p.LastWeaponFired[1]=0
 end
 -- Calls f(missile) once for every missile that leaves the launchers of slot k.
 local function launches(k,f)
@@ -346,9 +370,9 @@ end
 local function rearm()
  for _,s in ipairs(slots()) do local k,kind,w=s[1],s[2],s[3]
   if not S.armed[k] and (kind=='missile' or unlocked(2)) then S.armed[k]=true
-   local row=S.pawn.w_WeaponInventory[k] row[F.ammo]=CFG[kind=='missile' and 'missile_ammo' or 'railgun_ammo'] row[F.reload]=CFG[kind=='missile' and 'missile_reload' or 'railgun_reload']
+   local row=S.pawn.w_WeaponInventory[k] row[F.ammo]=CFG[kind=='missile' and 'missile_ammo' or 'railgun_ammo'] row[F.reload]=CFG[kind=='missile' and 'missile_reload' or 'railgun_reload'] if kind=='missile' then row[F.range]=MISSILE_REACH/100 end
   end
-  if kind=='missile' then local v=w.SalvoRef if valid(v) and not v.w_Firing and (v.w_SalvoProjectileCount~=CFG.missile_count or v.w_ProjectileClass:GetAddress()~=obj(PATH.missile):GetAddress()) then v.w_SalvoProjectileCount=CFG.missile_count v.w_FireDelay=0.07 v.w_ProjectileClass=obj(PATH.missile) end end
+  if kind=='missile' then local n=S.od and CFG.overdrive.missile_count or CFG.missile_count local v=w.SalvoRef if valid(v) and not v.w_Firing and (v.w_SalvoProjectileCount~=n or v.w_ProjectileClass:GetAddress()~=obj(PATH.missile):GetAddress()) then v.w_SalvoProjectileCount=n v.w_FireDelay=0.07 v.w_ProjectileClass=obj(PATH.missile) end end
  end
 end
 
@@ -439,9 +463,9 @@ end
 ---------------------------------------------------------------- flight set-up and tear-down
 local function lineUp() rearm() look() livery() end   -- twice a second
 local OD=dofile((CRIMSON_DIR or dir)..'overdrive.lua'){cfg=CFG,path=PATH,slugSpeed=SLUG_SPEED,log=log,guard=guard,valid=valid,vec=vec,sub=sub,along=along,dot=dot,len=len,unit=unit,rot=rot,randomDir=randomDir,lead=lead,
- spawn=spawn,refresh=refresh,alive=alive,where=where,fix=fix,place=place,current=current,inFront=inFront,hurt=hurt,later=later,slug=slug,noTrace=noTrace,flash=flash,sound=sound,burst=burst,text=text,about=about,fields=F,fourthWeapon=fourthWeapon,launches=launches,takeAway=takeAway}
+ spawn=spawn,refresh=refresh,alive=alive,where=where,fix=fix,place=place,current=current,inFront=inFront,hurt=hurt,later=later,slug=slug,noTrace=noTrace,flash=flash,sound=sound,burst=burst,text=text,about=about,fields=F,fourthWeapon=fourthWeapon,oneLauncher=oneLauncher,launches=launches,takeAway=takeAway}
 local function setup(p,u,me)
- S={pawn=p,unit=u,key=p:GetAddress(),name=me,now=p:GetGameTimeSinceCreation(),nextScan=0,list={},by={},jobs={},taken={},tips={},lights={},flame={},spheres={},missiles={},armed={},trails={},trailAt=0,busy=0,far=0,guard=0,nextArm=0,flareAt=0,nextSphere='sphere',ready={sphere=0,railsphere=0},
+ S={pawn=p,unit=u,key=p:GetAddress(),name=me,now=p:GetGameTimeSinceCreation(),nextScan=0,list={},by={},jobs={},shots={},taken={},tips={},lights={},flame={},spheres={},missiles={},armed={},trails={},trailAt=0,busy=0,far=0,guard=0,nextArm=0,flareAt=0,nextSphere='sphere',ready={sphere=0,railsphere=0},
   due=function(t,period) return (S.now-t<period and t or S.now)+period end,   -- when a repeated action is due again: counted from the last due time, so that its rate does not depend on the frame rate
   count={burst=0,sphere=0,railsphere=0,sphereHits=0,sphereSlugs=0,missileHits=0,retargets=0,trailHits=0}}
  if CRIMSON.mode=='overdrive' then OD.start(S) end beginPhase(1) log(CRIMSON.mode..' armed')

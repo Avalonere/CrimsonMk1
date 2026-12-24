@@ -30,9 +30,11 @@ CHOOSE A VERSION
 BOSS WEAPONS
   BML-U            From phase 1. A stream of 15 micro-missiles that explode when they pass within 30 m of a target.
                    The selected target gets as many as it takes to destroy it, the next enemies ahead get the rest.
-                   Missiles whose target is gone turn to another one. 5 s reload, 200 shots.
+                   Missiles whose target is gone turn to another one. They fly about 4.5 km. 5 s reload, 200 shots.
   RG               From phase 2. A warning flash, then a burst of 6 railgun slugs that lead your target. 5.3 s reload,
-                   120 shots. Point the nose within 25 degrees of the target. In phase 1 it is the stock railgun.
+                   120 shots. Point the nose within 25 degrees of the target. An enemy gets as many slugs as it should
+                   take to destroy it, the next ones ahead get the rest; a distant fighter, which dodges most slugs,
+                   gets the whole burst. In phase 1 it is the stock railgun.
                    Each slug leaves a trail that hurts enemies who fly into it for 6 s, as the boss's trails hurt you.
   Cordium spheres  From phase 3. 7 spheres fly to the enemies ahead, open after 4 s and burn everything inside for 13 s.
                    Enemies close together share a sphere; the spare ones open around them.
@@ -46,8 +48,8 @@ OVERDRIVE WEAPONS (all of them from take-off, the starred ones stronger in each 
                    in 8 s; the gun's ammunition number shows the charge. When it is empty, wait for 20 and press again.
                    By phase 4 it is three times as wide, burns for 8 s and recharges in 4 s.
   ORS              Replaces the STDM. Five heavy slugs fall on the target from 3 km above it.
-                   60 strikes; each of the two launchers reloads in 12 s.
-  BML-U            The boss's stream with stronger missiles and a 60 m fuse.
+                   60 strikes, 8 s reload.
+  BML-U            The boss's stream with 24 stronger missiles and a 60 m fuse.
   RG               The boss's burst.
   EUBM, slot 4     The game's unused nuclear missile. Select it and fire it like any missile; it flies to the target
                    you selected, or without one to an enemy ahead, close ones first, and reaches about 8 km. The blast
@@ -95,7 +97,8 @@ SETTINGS
   CrimsonMk1\Scripts\config.lua holds the keys, health, damage, reload times, ammunition and counts. Restart the game
   after editing.
     start_mode='overdrive'     the version the game starts with: 'boss', 'overdrive' or 'stock'
-    damage_scale=1             the boss's exact damage; the default 2 suits a player who has to clear whole missions
+    damage_scale=1             the boss's exact damage; the default 2 suits a player who has to clear whole missions.
+                               Overdrive has a damage_scale of its own
     unlock_all_weapons=true    every boss weapon from phase 1
     unlock_aircraft=false      the PW-Mk.I only after the campaign, at its price, and not in Frontline 59
     sound_volume=0             no launch sounds for spheres and orbital strikes, as in the boss fight

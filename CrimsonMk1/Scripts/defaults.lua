@@ -35,15 +35,16 @@ return {
  sound_volume=1,                                  -- the sounds of launching spheres and orbital strikes; 0 = none
  flare_reload=20,                                 -- for flares on the second-module key
 
- -- Overdrive only. Damage here is final: damage_scale does not apply. Distances are metres, times are seconds.
+ -- Overdrive only. The damage_scale above does not apply to Overdrive. Distances are metres, times are seconds.
  -- {a,b,c,d} = the value in phases 1 to 4; a single number there applies to all phases.
  overdrive={
+  damage_scale=2,                                                -- for what it shares with the boss version: railgun burst, trails and both sphere types
   nuke_count=4, nuke_reload=30, nuke_damage=300, nuke_radius=1500, nuke_range=8000, nuke_flight=16,
   nuke_haze=6, nuke_fade=4,                                      -- how long the blast colours the screen, and fades out
   strike_slugs=5, strike_damage=25, strike_height=3000,          -- the orbital strike that replaces the STDM
   strike_range=5000,                                             -- lock-on range
-  strike_ammo=60, strike_reload=12,                              -- strikes, and seconds until each of the two launchers is ready again
-  missile_damage=15, missile_fuse=60,                            -- BML-U missiles
+  strike_ammo=60, strike_reload=8,                               -- strikes, and seconds until the next one is ready
+  missile_count=24, missile_damage=15, missile_fuse=60,          -- BML-U missiles per shot, damage of each, fuse
   beam_damage=60, beam_range=4000, beam_width={1,1.5,2,3},       -- damage per second
   beam_assist=5,                                                 -- degrees within which the beam bends to a target
   beam_seconds={4,5,6,8}, beam_recharge={8,7,6,4},                               -- full charge lasts / returns in
