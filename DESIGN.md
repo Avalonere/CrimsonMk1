@@ -15,7 +15,9 @@ Why the mod behaves as it does. How to use it is in `README.txt`; measured boss 
 | Boss | Value |
 |---|---|
 | Health | 750 in each of 4 phases |
-| Micro-missiles | 10-21 per stream, 0.07 s apart, 2.5 damage |
+| Gun | `CANNON_AI_AIR_C`, 2 damage per shell |
+| Micro-missiles | 10-21 per stream, 0.07 s apart, 2.5 damage. One launcher in phase 1, two from phase 2; each fires for 1.5-2 s, then pauses 4-9 s, at targets within 3.5 km |
+| Standard missiles | None: the AI fighter's own missile is never loaded |
 | Railgun, from phase 2 | flash, 5-6 slugs in about 1 s, every 5-6.5 s in every phase that has it, 10 damage |
 | Railgun trail | 2 damage a second for 5.9 s to a player within about 12 m of the slug's path, from one second after the slug if the slug itself hit; it never hurts AI units. The slug itself hits a fighter up to 25 m from its path |
 | Spheres, from phase 3 | 7 Cordium (2 damage per hit), 9 railgun (5 slugs each), about 18 s apart, one type after the other in phase 4 |
