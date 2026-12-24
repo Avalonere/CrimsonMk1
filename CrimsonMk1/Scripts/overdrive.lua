@@ -95,7 +95,7 @@ end
 ---------------------------------------------------------------- ORS: replaces the STDM. Slugs fall on the target from above
 local function strike(s,e)
  local at=e and where(e) or along(vec(s.pawn:K2_GetActorLocation()),vec(s.pawn:GetActorForwardVector()),300000)
- local top=CFG.strike_height*100 s.count.strikes=s.count.strikes+1 s.busy=math.max(s.busy,s.now+2+CFG.strike_slugs*0.15+top/X.slugSpeed) local q=X.fix(at)
+ local top=CFG.strike_height*100 s.count.strikes=s.count.strikes+1 s.busy=math.max(s.busy,s.now+2+CFG.strike_slugs*0.15+top/X.slugSpeed) s.far=math.max(s.far,s.busy) local q=X.fix(at)
  X.flash({X=at.X,Y=at.Y,Z=at.Z+top},4,1.2)
  X.sound('charge',1,1.2)
  for i=1,CFG.strike_slugs do X.later(0.6+i*0.15,function()
@@ -217,8 +217,8 @@ end
 function OD.start(s)
  s.od={haze={},pulses={},flying={},slugs={},trigger=-9,charge=1,burn=0,threats={},idle={},watch=0,guns={{at={-1017,411,280},guard=0,fire=0},{at={-1017,-411,280},guard=0,fire=1}},spark=0,clouds={},ready=true}
  local name,about=X.text('ORS'),X.about('Orbital strike','轨道打击')   -- first, so that a failure here leaves the stock weapon as it was
+ X.guard('EUBM slot',X.fourthWeapon,'EUBM',{ammo=CFG.nuke_count,reload=CFG.nuke_reload,range=CFG.nuke_range})   -- before the launcher change: after it, the game puts the missile into slot 3
  X.guard('ORS launcher',X.oneLauncher,'MSSL') local row=s.pawn.w_WeaponInventory[1] row[X.fields.name]=name row[X.fields.about]=about row[X.fields.range]=CFG.strike_range row[X.fields.ammo]=CFG.strike_ammo row[X.fields.reload]=CFG.strike_reload s.armed[1]=true
- X.guard('EUBM slot',X.fourthWeapon,'EUBM',{ammo=CFG.nuke_count,reload=CFG.nuke_reload,range=CFG.nuke_range})
  for _,k in ipairs{'nukes','nukeHits','strikes','beamHits','intercepts','sentinel','shocked','flakHits'} do s.count[k]=0 end
  X.guard('missile list',OD.missiles,s)
 end

@@ -16,7 +16,9 @@ local function log(s) print('[CrimsonMk1] '..s..'\n') end
 local lastErr
 local function loop(ms,f) local h h=LoopInGameThreadWithDelay(ms,function() if GEN~=CRIMSON_GEN or f() then CancelDelayedAction(h) end end) end
 local function guard(name,f,...) local ok,e=xpcall(f,debug.traceback,...) if not ok and e~=lastErr then lastErr=e log(name..' error: '..tostring(e)) end return ok end
-local function valid(o) return o~=nil and type(o)=='userdata' and o:IsValid() end
+-- IsValid() stays true for a while after the game has deleted an actor, which then reports the place 0,0,0: near the player, because the game keeps its origin there.
+local DELETED=EInternalObjectFlags and EInternalObjectFlags.PendingKill
+local function valid(o) return o~=nil and type(o)=='userdata' and o:IsValid() and not (DELETED and o:HasAnyInternalFlags(DELETED)) end
 
 local W='/Game/ProjectWingman/Blueprints/Weapons/'
 local PATH={
@@ -36,7 +38,7 @@ local SLUG_SPEED=5500*27.778              -- the boss's slug speed
 local SPHERE_RADIUS=62500                 -- visible radius of a full-size sphere
 local SPHERE_ARM=4                        -- seconds a sphere travels before it bursts
 local RAIL_ARM=5.3                      -- the same for a railgun sphere
-local SPHERE_LIFE=13                      -- seconds a burst sphere keeps hurting
+local SPHERE_LIFE=10.5                    -- seconds until the game removes a burst sphere; it shrinks during the last four
 local RANGE=900000                        -- the BML-U's stock lock-on range
 
 ---------------------------------------------------------------- maths
@@ -207,7 +209,7 @@ local function reachable(L)               -- those a missile can catch before it
  local o=vec(S.pawn:K2_GetActorLocation()) local R={} for _,e in ipairs(L) do if len(sub(along(where(e),e.v,8),o))<MISSILE_REACH then R[#R+1]=e end end return #R>0 and R or L
 end
 local function missileStart(a)
- refresh() S.busy=math.max(S.busy,S.now+12) a.g_BaseDamage=missileDamage() a:SetLifeSpan(12)
+ refresh() S.busy=math.max(S.busy,S.now+12) a.g_BaseDamage=0 a:SetLifeSpan(12)   -- the script deals the damage; with both, a missile that touches its target would hit twice
  local m={a=a,t=S.now+0.3,stop=S.now+10,look=0} S.missiles[#S.missiles+1]=m
  assign(m,reachable(inFront(40,45)))
 end
@@ -229,9 +231,16 @@ local function steer(m,rel,step,dt)
  local a=math.acos(math.min(1,c)) local k=a>0 and math.min(1,math.rad(CFG.missile_turn)*dt/a) or 1
  m.f=unit({X=f.X+(d.X-f.X)*k,Y=f.Y+(d.Y-f.Y)*k,Z=f.Z+(d.Z-f.Z)*k}) m.a:K2_SetActorRotation(rot(m.f),true)
 end
+local function fuse() return (S.od and CFG.overdrive or CFG).missile_fuse*100 end
+local function missileHit(e) if hurt(e,missileDamage()) then S.count.missileHits=S.count.missileHits+1 end end
+local function touched(m)                 -- a missile that is gone: has it run into somebody since the last tick?
+ if not m.pos then return end refresh() local at=place(m.pos) local step=along({X=0,Y=0,Z=0},m.dir,m.speed*math.min(0.1,S.now-m.at)) local best,bd=nil,fuse()
+ for _,e in ipairs(S.list) do if alive(e) then local v=sub(where(e),at) local q=dot(step,step) local k=q>0 and math.max(0,math.min(1,dot(v,step)/q)) or 0 local d=len(along(v,step,-k)) if d<bd then best,bd=e,d end end end
+ if best then missileHit(best) end
+end
 local function missileTick()
  for i=#S.missiles,1,-1 do local m=S.missiles[i]
-  if S.now>m.stop or not valid(m.a) then table.remove(S.missiles,i)
+  if S.now>m.stop then table.remove(S.missiles,i) elseif not valid(m.a) then table.remove(S.missiles,i) touched(m)
   elseif S.now>m.t then
    local e=m.e
    if not (e and alive(e)) then retarget(m)
@@ -239,8 +248,8 @@ local function missileTick()
     local u=m.a.t_Target if not valid(u) or u:GetAddress()~=e.u:GetAddress() then m.a.t_Target=e.u m.a.t_TargetAvail=true end   -- the launcher sets its own target after the launch
     local rel=sub(vec(e.a:K2_GetActorLocation()),vec(m.a:K2_GetActorLocation())) local old=m.rel or rel local dt=m.rel and S.now-m.at or 0 m.rel,m.at=rel,S.now
     local step=sub(rel,old) local k=dot(step,step) k=k>0 and math.max(0,math.min(1,-dot(old,step)/k)) or 1   -- closest point since the last tick
-    if len(along(old,step,k))<(S.od and CFG.overdrive or CFG).missile_fuse*100 and (k<1 or len(rel)<1500) then
-     table.remove(S.missiles,i) m.a.g_BaseDamage=0 if hurt(e,missileDamage()) then S.count.missileHits=S.count.missileHits+1 end m.a:ForceExplosion()
+    m.pos,m.dir,m.speed=fix(vec(m.a:K2_GetActorLocation())),vec(m.a:GetActorForwardVector()),m.a.p_CurrentForwardSpeed
+    if len(along(old,step,k))<fuse() and (k<1 or len(rel)<1500) then table.remove(S.missiles,i) missileHit(e) m.a:ForceExplosion()
     elseif CFG.missile_turn>0 then steer(m,rel,step,dt) end
    end
   end
@@ -299,8 +308,8 @@ local function sphereTick(dt)
    s.a:K2_SetActorLocation(p,false,{},true)
   elseif S.now>s.t+SPHERE_LIFE then table.remove(S.spheres,i)
   else
-   if S.now>=s.hit then s.hit=S.due(s.hit,0.25) local p=vec(s.a:K2_GetActorLocation())
-    for _,e in ipairs(S.list) do if len(sub(where(e),p))<SPHERE_RADIUS and alive(e) and hurt(e,CFG.sphere_damage*scale()) then S.count.sphereHits=S.count.sphereHits+1 end end
+   if S.now>=s.hit then s.hit=S.due(s.hit,0.25) local p=vec(s.a:K2_GetActorLocation()) local r=SPHERE_RADIUS*math.min(1,s.a.TempBallSize/s.a.BallSize)   -- as far as it is seen to reach
+    for _,e in ipairs(S.list) do if len(sub(where(e),p))<r and alive(e) and hurt(e,CFG.sphere_damage*scale()) then S.count.sphereHits=S.count.sphereHits+1 end end
    end
   end
  end

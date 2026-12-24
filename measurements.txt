@@ -70,9 +70,22 @@ Hits on one freely flying AI fighter, C_M20, test PC in slow motion (fps = frame
 Flight of a micro-missile: 259 m/s at the launch, 494 after 3 s, 902 after 8 s, when it ends 4460 m from its start
 
 One shot at a group, destroyed. "Before": missiles shared out for 50% hits, Overdrive's volley 15; a burst stays on its target until that is destroyed; sphere slugs on the enemy's side
- boss version's missiles, 7 fighters at 1.5 km: before 1, now 2 (15 missiles are worth 2.1 fighters)
+ boss version's missiles, 7 fighters at 1.5 km: before 1, now 1 1 1 and a second one damaged, 9-13 hits (15 missiles are worth 2.1 fighters)
  Overdrive's missiles, 7 fighters at 1.5 km: before 3, now 7
  railgun burst, 8 ground units (10 health) held at 2 km: before 1, now 6
  railgun spheres, 8 ground units held at 2.5 km: before 0, now 8; fighters: before 0 of 3, now 4 of 7
 
 Orbital strike on one freely flying AI fighter, Overdrive, C_M20, 39-43 fps, slugs that hit per strike of 5: 3 km 5 5 5; 7.5 km 5 5 5
+
+Health one enemy fighter (kept at 9000) lost to one use of each weapon, C_M20, test PC, everybody else 90 km away. Place: ahead = kept ahead of the aircraft, still = kept in one spot, free = flying freely. In brackets what the settings allow
+ no weapon: 0. One hit of 20 or 300 takes exactly that from a fighter, an artillery vehicle and a ship's or base's turret
+ Boss version
+  gun, 12 shells, ahead 0.4 km: 120 (10 each). STDM, 2 missiles: 68 (34 each). Stock railgun in phase 1: 100 (100)
+  BML-U, 15 missiles: ahead 1.2 km 75, free 75 (75)
+  railgun burst without trails, 0.6 km: 120 (120). Trails: 4 per hit (4)
+  Cordium spheres, still 2.5 km, one sphere on the target: 144-168 (166); from the fourth slot the same
+  railgun spheres, still 2.5 km: 760, of it 60 from trails (900 if all 45 slugs hit)
+ Overdrive
+  ORS 125 (125). BML-U, 24 missiles: 360 360 345 (360). Railgun burst 120 (120)
+  beam, one full charge in phase 1: 240 (240). Sentinels: 8 per shot (8). Shock wave: 30 (30). Flak trail, phase 2: 6 bursts, 60 (60)
+  EUBM at a free fighter, others 700, 1400 and 1700 m beside it (300, 202, 104, 0): at 10-12 fps 281 198 102 0, 286 203 106 0, 291 201 103 0; at 34-45 fps 290 199 102 0, 285 203 106 0, 285 198 100 0
