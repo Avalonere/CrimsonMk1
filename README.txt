@@ -18,7 +18,8 @@ THE AIRCRAFT IN THE HANGAR
   You need not finish the campaign or buy the aircraft. It is only lent: it cannot be sold, and when you leave the
   hangar your save goes back to what you really bought. If you buy another aircraft and quit the game while still in
   the hangar, the save may keep the PW-Mk.I as bought. unlock_aircraft=false in config.lua turns the loan off.
-  Two missions late in the campaign start without a hangar and give no choice of aircraft.
+  Two campaign missions follow straight on from the one before, without a hangar. You keep the aircraft you chose for
+  that one, so the PW-Mk.I carries over.
 
 CHOOSE A VERSION
   F7   Boss on or off
