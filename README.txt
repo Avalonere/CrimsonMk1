@@ -87,8 +87,8 @@ PHASES AND HEALTH (both versions)
 HUD
   PHASE 1 to 4     Above the health bar: white, amber, orange, crimson.
   Line below it    The extra weapons, each with OK or the seconds until it is ready: C-ORB (Cordium spheres), R-ORB
-                   (railgun spheres), EUBM while it reloads, and the module on your second key: FLR for flares, or AOA
-                   for the limiter, AOA ON while you hold it.
+                   (railgun spheres), and the module on your second key: FLR for flares, or AOA for the limiter, AOA ON
+                   while you hold it.
 
 SETTINGS
   CrimsonMk1\Scripts\config.lua holds the keys, health, damage, reload times, ammunition and counts. Restart the game

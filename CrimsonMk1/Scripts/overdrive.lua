@@ -51,7 +51,7 @@ end
 
 ---------------------------------------------------------------- EUBM: the game's unused nuclear missile. It flies and explodes, but hurts one unit like a normal missile
 local function nuke(s,a)                  -- a: the missile the player has just launched from the fourth slot
- local o=s.od o.nukeAt=s.now+CFG.nuke_reload s.busy=math.max(s.busy,s.now+CFG.nuke_flight+4) s.far=math.max(s.far,s.busy)   -- its targets stay listed however far the aircraft flies away
+ local o=s.od s.busy=math.max(s.busy,s.now+CFG.nuke_flight+4) s.far=math.max(s.far,s.busy)   -- its targets stay listed however far the aircraft flies away
  X.refresh(true) local u=a.t_Target local e=a.t_TargetAvail==true and valid(u) and s.by[u:GetAddress()] or X.current()   -- the player's own choice, at any distance
  if not e then e=X.inFront(1,60,CFG.nuke_range*100)[1] end
  a.g_BaseDamage=0 a.MissileLifetime=CFG.nuke_flight a.l_Acceleration=900 o.flying[#o.flying+1]={a=a,e=e,t=s.now,at=X.fix(vec(a:K2_GetActorLocation()))}
@@ -215,7 +215,7 @@ end
 
 ---------------------------------------------------------------- calls from main.lua
 function OD.start(s)
- s.od={haze={},pulses={},nukeAt=0,flying={},slugs={},trigger=-9,charge=1,burn=0,threats={},idle={},watch=0,guns={{at={-1017,411,280},guard=0,fire=0},{at={-1017,-411,280},guard=0,fire=1}},spark=0,clouds={},ready=true}
+ s.od={haze={},pulses={},flying={},slugs={},trigger=-9,charge=1,burn=0,threats={},idle={},watch=0,guns={{at={-1017,411,280},guard=0,fire=0},{at={-1017,-411,280},guard=0,fire=1}},spark=0,clouds={},ready=true}
  local name,about=X.text('ORS'),X.about('Orbital strike','轨道打击')   -- first, so that a failure here leaves the stock weapon as it was
  local row=s.pawn.w_WeaponInventory[1] row[X.fields.name]=name row[X.fields.about]=about row[X.fields.range]=CFG.strike_range row[X.fields.ammo]=CFG.strike_ammo row[X.fields.reload]=CFG.strike_reload s.armed[1]=true
  X.guard('EUBM slot',X.fourthWeapon,'EUBM',{ammo=CFG.nuke_count,reload=CFG.nuke_reload,range=CFG.nuke_range})
@@ -229,7 +229,6 @@ function OD.endBlasts(s)
  for _,m in ipairs(s.od.flying) do if valid(m.a) then m.a:K2_DestroyActor() end end s.od.haze,s.od.flying={},{}
 end
 function OD.stop(s) beamOff(s) end
-function OD.hud(s) local t=s.od.nukeAt-s.now return s.fourth and t>0 and s.pawn.w_WeaponInventory[4][X.fields.ammo]>0 and 'EUBM '..math.ceil(t) or nil end
 function OD.report(s) local c=s.count return string.format(', EUBM %d (%d hits), strikes %d, beam hits %d, sentinels %d shots, %d missiles stopped, %d by shock waves, flak hits %d',c.nukes,c.nukeHits,c.strikes,c.beamHits,c.sentinel,c.intercepts,c.shocked,c.flakHits) end
 return OD
 end

@@ -571,7 +571,6 @@ loop(250,function() guard('hud',function()
  for _,ui in ipairs(FindAllOf('UI_Status_C') or {}) do if valid(ui) and valid(ui.TextBlock_157) and ui:GetFullName():find('UI_MAIN_C_',1,true) then
   if S then
    local extra={} if unlocked(3) then extra={'C-ORB '..wait('sphere'),'R-ORB '..wait('railsphere')} end
-   if S.od then extra[#extra+1]=OD.hud(S) end
    if S.pawn.g_SelectedModule==FLARES then extra[#extra+1]=S.armed2 and 'AOA ON' or 'AOA' else extra[#extra+1]='FLR '..(flares>0 and math.ceil(flares) or 'OK') end   -- the module on the second key
    line(ui,'CrimsonMk1Extra',15,-10,34,table.concat(extra,'   '),WHITE) line(ui,'CrimsonMk1Phase',16,-236,-47,'PHASE '..S.phase,COLOR[math.min(S.phase,4)])
    if S.od then put(ui.WeaponName1,'ORS') end if S.fourth then put(ui.WeaponName4,S.od and 'EUBM' or 'ORB') end
