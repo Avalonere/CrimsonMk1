@@ -233,21 +233,34 @@ local function missileTick()
  end
 end
 
+-- Where n Cordium spheres open: one on each target that no earlier sphere covers yet, the rest around those, apart from each
+-- other and mostly level, as the boss scatters his. Without this a close formation gets the whole salvo in one place.
+local COVERED=35000                       -- a target this near to a sphere's centre needs none of its own
+local function spherePlaces(n)
+ local L={}
+ local function gap(p) local g=1e9 for _,q in ipairs(L) do g=math.min(g,len(sub(p,q.at))) end return g end
+ for _,e in ipairs(inFront(60,60)) do local at=along(where(e),e.v,SPHERE_ARM) if #L<n and gap(at)>COVERED then L[#L+1]={e=e,at=at,off={X=0,Y=0,Z=0}} end end
+ local m=#L if m==0 then return L end
+ for i=m+1,n do local c,best=L[(i-1)%m+1],nil
+  for _=1,30 do local r=randomDir() local k=80000+80000*math.random() local off={X=r.X*k,Y=r.Y*k,Z=math.abs(r.Z)*k*0.4} local at=along(c.at,off,1) local g=gap(at)
+   if not best or g>best.g then best={e=c.e,at=at,off=off,g=g} end if g>90000 then break end end
+  L[i]=best end
+ return L
+end
 local function sphereSalvo(kind,n)
  refresh() local o,f=vec(S.pawn:K2_GetActorLocation()),vec(S.pawn:GetActorForwardVector())
- local T=inFront(n,60) S.busy=math.max(S.busy,S.now+SPHERE_ARM+SPHERE_LIFE+3) S.far=math.max(S.far,S.busy)
+ local T=kind=='sphere' and spherePlaces(n) or inFront(n,60) S.busy=math.max(S.busy,S.now+SPHERE_ARM+SPHERE_LIFE+3) S.far=math.max(S.far,S.busy)
  for i=1,n do
-  local r=randomDir() local off=kind=='sphere' and (T[i] and 0 or 70000+50000*math.random()) or 120000+60000*math.random()
-  if off>0 and r.Z<0 then r.Z=-r.Z end
-  local e=T[(i-1)%math.max(#T,1)+1]
+  local r=randomDir() r.Z=math.abs(r.Z) local e,off=T[(i-1)%math.max(#T,1)+1],along({X=0,Y=0,Z=0},r,120000+60000*math.random())
+  if kind=='sphere' and e then e,off=e.e,e.off end
   local at=along(o,f,1500)
   local a=spawn(kind,at,rot(f),1,function(a) a.UseLaunch=kind=='railsphere' a.DamageValue=0 end)   -- the launch flag delays a rail sphere's shots until it has arrived
   a.DamageValue=0 a:SetActorEnableCollision(false) if kind=='sphere' then a.DamageCooldown=true end
-  S.spheres[#S.spheres+1]={a=a,kind=kind,e=e,off={X=r.X*off,Y=r.Y*off,Z=r.Z*off},dir=unit({X=f.X+r.X*0.35,Y=f.Y+r.Y*0.35,Z=f.Z+r.Z*0.35}),t=S.now+(kind=='railsphere' and RAIL_ARM or SPHERE_ARM),hit=0}
+  S.spheres[#S.spheres+1]={a=a,kind=kind,e=e,off=off,dir=unit({X=f.X+r.X*0.35,Y=f.Y+r.Y*0.35,Z=f.Z+r.Z*0.35}),t=S.now+(kind=='railsphere' and RAIL_ARM or SPHERE_ARM),hit=0}
   if kind=='railsphere' then flash(at,1,RAIL_ARM-0.2,a.RootComponent) end
  end
  if kind=='sphere' then sound('boom',1,0.85) else sound('boom',0.7,1.3) sound('charge',1,0.8) end
- S.count[kind]=S.count[kind]+n log(kind..' x'..n..', '..#T..' targets')
+ S.count[kind]=S.count[kind]+n log(kind..' x'..n..(#T==0 and ', no target' or ''))
 end
 -- A rail sphere fires five slugs by itself, always at the player: turn each one to an enemy as it appears.
 local function sphereSlug(a)

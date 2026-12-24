@@ -35,6 +35,7 @@ BOSS WEAPONS
                    120 shots. Point the nose within 25 degrees of the target. In phase 1 it is the stock railgun.
                    Each slug leaves a trail that hurts enemies who fly into it for 6 s, as the boss's trails hurt you.
   Cordium spheres  From phase 3. 7 spheres fly to the enemies ahead, open after 4 s and burn everything inside for 13 s.
+                   Enemies close together share a sphere; the spare ones open around them.
   Railgun spheres  From phase 3. 9 spheres fly out and fire 5 aimed slugs each, 45 in all, with trails as above.
                    Both sphere types share one 18.5 s reload in phase 3. In phase 4 each has its own.
   ORB, slot 4      From phase 3 the fourth weapon slot fires the two sphere types in turn. Its number shows how many
