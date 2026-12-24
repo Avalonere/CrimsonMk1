@@ -2,6 +2,8 @@
 
 A UE4SS script mod for **Project Wingman** 2.1.1A. Your PW-Mk.I gets the weapons, phases and health of the campaign's final boss, or a fan-made loadout, Overdrive, that goes further. It changes no game files and leaves every other aircraft alone. (The pictures show the last boss's aircraft and weapons.)
 
+**Download:** [Nexus Mods](https://www.nexusmods.com/projectwingman/mods/938) or [GitHub releases](https://github.com/Avalonere/CrimsonMk1/releases)
+
 ![The four phases](screenshots/01-four-phases.jpg)
 
 | Boss version | Overdrive |
@@ -12,7 +14,7 @@ A UE4SS script mod for **Project Wingman** 2.1.1A. Your PW-Mk.I gets the weapons
 ## Install
 
 1. Install [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS/releases) 4.0.0 or newer in `ProjectWingman\Binaries\Win64`.
-2. Copy the `CrimsonMk1` folder into `ProjectWingman\Binaries\Win64\ue4ss\Mods`.
+2. Copy the `CrimsonMk1` folder from the zip into `ProjectWingman\Binaries\Win64\ue4ss\Mods`.
 3. Choose the PW-Mk.I in the hangar. It is there from the first mission.
 
 `F7` turns the boss version on or off, `F6` Overdrive, from the next flight on. [README.txt](README.txt) describes every weapon, key and setting.
