@@ -10,7 +10,7 @@ return {
  sphere_keys={'G'},                               -- Cordium spheres (phase 3 on)
  rail_sphere_keys={'B'},                          -- railgun spheres (phase 3 on)
  second_module_keys={'N','ThumbMouseButton'},     -- the module you did not equip: flares, or the AoA limiter (hold)
- next_phase_keys={'K'},                           -- hold for 1 s: give up the current health bar and start the next phase
+ next_phase_keys={'K'},                           -- hold for 1 s: give up the current health bar and start the next phase; in Overdrive's last phase: overload
 
  -- The boss has four health bars; losing one starts the next phase and unlocks more weapons.
  -- 750 is the boss's own value on Mercenary difficulty.
@@ -21,7 +21,7 @@ return {
  boss_livery=true,                                -- the boss's dark red livery in place of the standard one; another livery chosen in the hangar stays
  guard_time=4,                                    -- seconds without damage after a phase change
 
- -- Damage per hit = the boss's own value on Mercenary x damage_scale. 1 is the exact boss.
+ -- Damage per hit = the boss's own value on Mercenary x damage_scale. 1 is the exact boss. It applies to the four boss weapons, not to the gun and the STDM.
  damage_scale=2,
  missile_damage=2.5, slug_damage=10, sphere_damage=2,
  trail_damage=2,                                  -- per second, to an enemy on the trail of a railgun slug; 0 = none
@@ -33,8 +33,8 @@ return {
  railgun_cone=8,                                  -- degrees around the nose at which slugs fan out that no enemy needs; 0 = straight ahead
  sphere_count=7, rail_sphere_count=9,
  sphere_reload=18.5,                              -- shared by both sphere types in phase 3, separate in phase 4
- sound_volume=1,                                  -- the sounds of launching spheres and orbital strikes; 0 = none
- flare_reload=20,                                 -- for flares on the second-module key
+ sound_volume=1,                                  -- the sounds of launching spheres and orbital strikes, and of Overdrive's beam when it can fire again; 0 = none
+ flare_reload=7,                                  -- for flares on the second-module key; as long as the game's own
 
  -- Overdrive only. The damage_scale above does not apply to Overdrive. Distances are metres, times are seconds.
  -- {a,b,c,d} = the value in phases 1 to 4; a single number there applies to all phases.
@@ -44,12 +44,24 @@ return {
   nuke_haze=6, nuke_fade=4,                                      -- how long the blast colours the screen, and fades out
   strike_slugs=5, strike_damage=25, strike_height=3000,          -- the orbital strike that replaces the STDM
   strike_range=8000,                                             -- lock-on range
+  strike_spread=1500,                                            -- slugs that the target does not need go to enemies this near to it; 0 = all to the target
   strike_ammo=60, strike_reload=8,                               -- strikes, and seconds until the next one is ready
   missile_count=24, missile_damage=15, missile_fuse=60,          -- BML-U missiles per shot, damage of each, fuse
   beam_damage=60, beam_range=4000, beam_width={1,1.5,2,3},       -- damage per second
-  beam_assist=5,                                                 -- degrees within which the beam bends to a target
+  beam_assist=5, beam_hold=0.5,                                  -- degrees within which the beam bends to a target, and by which another one must be nearer to the nose before it lets go
   beam_seconds={4,5,6,8}, beam_recharge={8,7,6,4},                               -- full charge lasts / returns in
-  sentinel_range=2000, sentinel_damage=8, sentinel_reload={2,1.6,1.2,0.8},   -- each of the two beams from the fin tips
+  -- Overload: in the last phase, holding the next-phase key for 0.5 s burns the health bar for the values below; pressing it again ends that.
+  overload_power=2, overload_range=6000,                         -- the beam's damage times this, and its range; it needs no charge. 0 = no overload
+  overload_cost=30, overload_floor=0.5,                          -- health per second, and the share of the health bar at which it ends
+  overload_reload=10,                                            -- seconds from its end until the next one
+  kill_health=0.1,                                               -- in the last phase: health for every point of score that a unit you destroy is worth. Fighter 250 points, turret 150, vehicle 100
+  overload_haste=3,                                              -- every weapon and the flares are ready at once and reload this many times as fast
+  overload_arc=1000,                                             -- the beam jumps on to enemies this near to the one it burns; 0 = it does not
+  overload_sentinel_range=3000, overload_sentinel_reload=0.4,    -- for enemies and missiles
+  overload_strike=1.5, overload_strike_slugs=2,                  -- slugs from orbit fall by themselves this often; 0 = never
+  split_range=1800, split_damage=8, split_targets=3, split_reload=0.3,   -- a beam, or a slug of the RG or the ORS, through an open Cordium sphere jumps to this many enemies around it, a beam every split_reload seconds; 0 targets = no jump
+  sentinel_count={2,2,2,4},                                      -- beams: 2 from the fin tips, 4 with the wing tips
+  sentinel_range=2000, sentinel_damage=8, sentinel_reload={2,1.6,1.2,1.2},   -- each beam
   sentinel_defence=1200, sentinel_defence_reload={5,4,3,2},      -- missiles aimed at you, shot down inside this distance
   shock_radius=1500,                                             -- a phase change destroys the enemy missiles inside this distance
   shock_damage=30, shock_damage_radius=600,                      -- and hurts the enemies inside this one

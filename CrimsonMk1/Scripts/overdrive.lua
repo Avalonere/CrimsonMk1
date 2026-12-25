@@ -5,6 +5,8 @@ local CFG=X.cfg.overdrive
 local vec,sub,along,dot,len,unit,rot=X.vec,X.sub,X.along,X.dot,X.len,X.unit,X.rot
 local valid,alive,where=X.valid,X.alive,X.where
 local OD={}
+local COLD={R=6,G=9,B=16,A=1}           -- of a sentinel's beam that stops a missile
+local RED={R=14,G=0,B=0.5,A=1}           -- every beam of an overload
 local W='/Game/ProjectWingman/Blueprints/Weapons/'
 X.path.nuke=W..'WeaponProjectiles/Missile/EUBM.EUBM_C'
 X.path.beam=W..'Beam/BP_WeaponBeam.BP_WeaponBeam_C'
@@ -26,27 +28,35 @@ local function face(s,from,d)
 end
 local function pulse(s,from,to,width,life,volume,fade,gun)   -- a beam between two points. The stock beam takes 3 s to reach its full length: start at the end of that
  local d=sub(to,from) local b=X.spawn('beam',from,rot(d),1,function(a) a.BeamDistance=len(d)/100 a.BeamWidth=width*1.41 a.DamageValue=0 end)   -- 1.41: at 45 degrees a strip looks that much narrower
- b:SetActorEnableCollision(false) b:StartBeam() b.Timeline_1:SetNewTime(2.98) b:K2_SetActorRotation(face(s,from,unit(d)),true) b.DamageValue=0 if life then b:SetLifeSpan(life+0.1) s.od.pulses[#s.od.pulses+1]={b=b,stop=s.now+life,fade=fade,gun=gun,far=len(d)/100,width=width*1.41} end
+ b:SetActorEnableCollision(false) b:StartBeam() b.Timeline_1:SetNewTime(2.98) b:K2_SetActorRotation(face(s,from,unit(d)),true) b.DamageValue=0 if gun then gun[3]=X.fix(to) end if life then b:SetLifeSpan(life+0.1) s.od.pulses[#s.od.pulses+1]={b=b,stop=s.now+life,fade=fade,gun=gun,far=len(d)/100,width=width*1.41} end
  if volume then b.S_BeamStart:SetVolumeMultiplier(volume) b.S_BeamNoise_LOOP:SetVolumeMultiplier(volume) end return b
 end
 local function muzzle(s,q)                -- a sentinel's place on the visible model: the aircraft's root does not follow its attitude
  local m=s.pawn.ThirdPersonModel return along(along(along(vec(m:K2_GetComponentLocation()),vec(m:GetForwardVector()),q.at[1]),vec(m:GetRightVector()),q.at[2]),vec(m:GetUpVector()),q.at[3])
 end
-local function pulseTick(s)               -- a sentinel's beam stays on its fin tip and its target (gun: {gun, enemy or place}); every pulse fades over its last `fade` seconds
- local L=s.od.pulses for i=#L,1,-1 do local p=L[i]
+local function pulseTick(s)               -- a sentinel's beam stays on its muzzle and its target, one from a sphere on the sphere (gun: {gun or sphere, enemy or nil, its last place}); every pulse fades over its last `fade` seconds
+ local L=s.od.pulses for i=#L,1,-1 do local p=L[i] local q=p.gun and p.gun[1]
   if not valid(p.b) then table.remove(L,i) elseif s.now>=p.stop then table.remove(L,i) p.b:K2_DestroyActor()
   else
-   if p.gun then local from=muzzle(s,p.gun[1]) local d=sub(p.gun[2] and where(p.gun[2]) or X.place(p.gun[3]),from) p.far=len(d)/100 p.b:K2_SetActorLocationAndRotation(from,face(s,from,unit(d)),false,{},true) end
+   if q and (not q.kind or valid(q.a)) then local from=q.kind and vec(q.a:K2_GetActorLocation()) or muzzle(s,q) if p.gun[2] and alive(p.gun[2]) then p.gun[3]=X.fix(where(p.gun[2])) end local d=sub(X.place(p.gun[3]),from) p.far=len(d)/100 p.b:K2_SetActorLocationAndRotation(from,face(s,from,unit(d)),false,{},true) end
    local k=math.max(0.02,math.min(1,(p.stop-s.now)/p.fade)) p.b.BeamWidth=p.width*k p.b.BeamIntensity=k p.b.BeamDistance=p.far/k   -- the intensity dims the flare at the beam's start, but shortens the beam as much
   end
  end
 end
 local function sentinelBeam(s,q,e,at)     -- at: a place, for a target that is gone at once
- local from=muzzle(s,q) local b=pulse(s,from,e and where(e) or at,0.25,0.3,0.4,0.12,{q,e,at and X.fix(at)}) b.RootComponent:K2_AttachToComponent(s.pawn.ThirdPersonModel,FName('None'),1,1,1,false)
+ local from=muzzle(s,q) local b=pulse(s,from,e and where(e) or at,0.25,0.3,0.4,0.12,{q,e}) b.RootComponent:K2_AttachToComponent(s.pawn.ThirdPersonModel,FName('None'),1,1,1,false) if at then b:ChangeBeamColor(COLD) elseif s.od.over then b:ChangeBeamColor(RED) end
 end
 local function ring(s,at,radius,width,life,fade,bursts)   -- a level circle of light; bursts: size of the explosions along it
  local n=12 local function p(i) local a=2*math.pi*i/n return {X=at.X+radius*math.cos(a),Y=at.Y+radius*math.sin(a),Z=at.Z} end
  for i=1,n do pulse(s,p(i),p(i+1),width,life,i==1 and 1 or 0,fade) if bursts then X.burst(p(i),bursts) end end
+end
+
+---------------------------------------------------------------- blasts and shock waves destroy the enemy missiles in them
+local sortMissiles
+local function clearMissiles(s,at,R)      -- returns how many
+ sortMissiles(s) local o,n=s.od,0 for i=#o.threats,1,-1 do local m=o.threats[i]
+  if valid(m) and m.s_launched and m.g_Team~=s.pawn.g_Team then local p=vec(m:K2_GetActorLocation()) if len(sub(p,at))<R then table.remove(o.threats,i) m.g_BaseDamage=0 m:ForceExplosion() X.burst(p,1) n=n+1 end end
+ end return n
 end
 
 ---------------------------------------------------------------- EUBM: the game's unused nuclear missile. It flies and explodes, but hurts one unit like a normal missile
@@ -60,7 +70,8 @@ end
 local function blast(s,q)                 -- q: the place, as stored by fix()
  X.refresh(true) local at=X.place(q) local R=CFG.nuke_radius*100 local n=0 ring(s,at,R,25,2.5,1.8,8)
  for _,e in ipairs(s.list) do local d=len(sub(where(e),at)) if d<R and alive(e) and X.hurt(e,CFG.nuke_damage*(1-0.7*d/R)) then n=n+1 end end
- s.count.nukeHits=s.count.nukeHits+n X.log(string.format('EUBM burst %.1f km away, %d units in the blast',len(sub(at,vec(s.pawn:K2_GetActorLocation())))/100000,n))
+ local m=clearMissiles(s,at,R) s.count.blasted=s.count.blasted+m
+ s.count.nukeHits=s.count.nukeHits+n X.log(string.format('EUBM burst %.1f km away, %d units and %d missiles in the blast',len(sub(at,vec(s.pawn:K2_GetActorLocation())))/100000,n,m))
 end
 -- The game's explosion also creates a radar jammer that stays for good: leave it out. Its orange screen is on from one frame to the
 -- next and stays; here it rises within 0.3 s of the flash and fades out again. The boom follows by itself, 0.44 s per km later.
@@ -79,13 +90,20 @@ local function hazeTick(s)
   end
  end
 end
+local NUKE_TURN=40                        -- degrees per second towards a second target; the game's own guidance gives up on one that is far off the nose
+local function nextTarget(s,m,at)         -- the missile's target is gone: the enemy nearest to that place (m.q) among those that a turn at this speed can still reach
+ local q,f=X.place(m.q),vec(m.a:GetActorForwardVector()) local e local best,turn=2*CFG.nuke_radius*100,2*m.a.p_CurrentForwardSpeed/math.rad(NUKE_TURN)
+ for _,x in ipairs(s.list) do local v=sub(where(x),at) local d,c=len(sub(where(x),q)),dot(unit(v),f) if d<best and alive(x) and c>0.5 and len(v)>turn*math.sqrt(1-math.min(1,c*c)) then e,best=x,d end end
+ if e then m.e,m.min,m.rel=e,nil,sub(where(e),at) m.steered=s.now s.count.nukeTurns=s.count.nukeTurns+1 end
+end
 local function nukeTick(s)
  for i=#s.od.flying,1,-1 do local m=s.od.flying[i]
   if not valid(m.a) or s.now-m.t>CFG.nuke_flight+3 then table.remove(s.od.flying,i)
   else
    local at=vec(m.a:K2_GetActorLocation()) m.at=X.fix(at) if m.e and alive(m.e) and s.now-m.t>0.3 then m.a.t_Target=m.e.u m.a.t_TargetAvail=true end
+   if m.e and not alive(m.e) and m.q then nextTarget(s,m,at) end
    if m.e and alive(m.e) then
-    local d=len(sub(where(m.e),at)) m.min=math.min(m.min or d,d)
+    m.q=X.fix(where(m.e)) local rel=sub(where(m.e),at) local d=len(rel) if m.rel then X.steer(m,rel,sub(rel,m.rel),s.now-m.steered,NUKE_TURN) m.rel,m.steered=rel,s.now end m.min=math.min(m.min or d,d)
     if s.now-m.t>1 and (d<12000 or m.min<60000 and d>m.min+2000) then m.a:ForceExplosion() end
    end
   end
@@ -93,60 +111,109 @@ local function nukeTick(s)
 end
 
 ---------------------------------------------------------------- ORS: replaces the STDM. Slugs fall on the target from above
-local function strike(s,e)
+-- The target gets the slugs that destroy it, the next enemies around it (q: its last place) those that are left over. ok: which enemies a slug can still turn to.
+local function strikeTarget(s,e,q,ok)
+ local due,at,L={},X.place(q),{} for _,g in ipairs(s.od.slugs) do if valid(g.a) then due[g.e]=(due[g.e] or 0)+1 end end
+ for _,x in ipairs(s.list) do local d=x==e and -1 or len(sub(where(x),at)) if d<CFG.strike_spread*100 and alive(x) and (not ok or ok(x)) then L[#L+1]={e=x,d=due[x] and math.min(d,0) or d} end end   -- those that have some already come before the rest
+ table.sort(L,function(a,b) return a.d<b.d end) for _,x in ipairs(L) do if (due[x.e] or 0)*CFG.strike_damage<x.e.a.g_Health then return x.e end end return L[1] and L[1].e
+end
+local function strike(s,e,n)              -- n: only so many slugs, without the flash and sound of a launch
  local at=e and where(e) or along(vec(s.pawn:K2_GetActorLocation()),vec(s.pawn:GetActorForwardVector()),300000)
- local top=CFG.strike_height*100 s.count.strikes=s.count.strikes+1 s.busy=math.max(s.busy,s.now+2+CFG.strike_slugs*0.15+top/X.slugSpeed) s.far=math.max(s.far,s.busy) local q=X.fix(at)
- X.flash({X=at.X,Y=at.Y,Z=at.Z+top},4,1.2)
- X.sound('charge',1,1.2)
- for i=1,CFG.strike_slugs do X.later(0.6+i*0.15,function()
-  if e and alive(e) then q=X.fix(where(e)) end local at=X.place(q)
+ local top=CFG.strike_height*100 s.count.strikes=s.count.strikes+1 s.busy=math.max(s.busy,s.now+2+CFG.strike_slugs*0.15+top/X.slugSpeed) s.far=math.max(s.far,s.busy) local q={e=e,at=X.fix(at)}   -- shared by the strike's slugs: the target and its last place
+ if not n then X.flash({X=at.X,Y=at.Y,Z=at.Z+top},4,1.2) X.sound('charge',1,1.2) end
+ for i=1,n or CFG.strike_slugs do X.later(0.6+i*0.15,function()
+  if e and alive(e) then q.at=X.fix(where(e)) end local e=e and strikeTarget(s,e,q.at) local at=e and where(e) or X.place(q.at)
   local r=X.randomDir() local from={X=at.X+r.X*4000,Y=at.Y+r.Y*4000,Z=at.Z+top}
-  local a=X.slug(from,unit(sub(e and alive(e) and X.lead(from,at,e.v,X.slugSpeed) or at,from)),CFG.strike_damage) X.noTrace(a)
-  if e then s.od.slugs[#s.od.slugs+1]={a=a,e=e,t=s.now+top/X.slugSpeed+0.5} end
+  local a=X.slug(from,unit(sub(e and X.lead(from,at,e.v,X.slugSpeed) or at,from)),CFG.strike_damage) X.noTrace(a) OD.splitSlug(s,a,from)
+  if e then s.od.slugs[#s.od.slugs+1]={a=a,e=e,q=q,t=s.now+top/X.slugSpeed+0.5} end
  end) end
 end
 local function strikeTick(s)              -- the slugs keep correcting on the way down, or a turning fighter would never be hit
- for i=#s.od.slugs,1,-1 do local g=s.od.slugs[i]
+ for i=#s.od.slugs,1,-1 do local g=s.od.slugs[i] if alive(g.q.e) then g.q.at=X.fix(where(g.q.e)) end
+  if valid(g.a) and s.now<=g.t and not alive(g.e) then   -- its target is gone: another one, if that lies within 60 degrees of its course
+   local p,f=vec(g.a:K2_GetActorLocation()),vec(g.a:GetActorForwardVector()) local e=strikeTarget(s,nil,g.q.at,function(x) return dot(unit(sub(where(x),p)),f)>0.5 end)
+   if e then g.e,g.t=e,s.now+len(sub(where(e),p))/X.slugSpeed+0.5 s.busy,s.far=math.max(s.busy,g.t),math.max(s.far,g.t) s.count.strikeTurns=s.count.strikeTurns+1 end
+  end
   if s.now>g.t or not valid(g.a) or not alive(g.e) then table.remove(s.od.slugs,i)
   else local p=vec(g.a:K2_GetActorLocation()) local d=sub(where(g.e),p) if len(d)>15000 then g.a:K2_SetActorRotation(rot(unit(sub(X.lead(p,where(g.e),g.e.v,X.slugSpeed),p))),true) end end
  end
 end
 local function standardMissile(s,m)        -- a launched STDM is taken away and its target gets the strike
- X.refresh(true) local u=m.t_Target local e=m.t_TargetAvail==true and valid(u) and s.by[u:GetAddress()] or X.current()
+ s.far=math.max(s.far,s.now+1) X.refresh(true) local u=m.t_Target local e=m.t_TargetAvail==true and valid(u) and s.by[u:GetAddress()] or X.current()
  if not e or e.d>CFG.strike_range*100 then e=X.inFront(1,30,CFG.strike_range*100)[1] end X.takeAway(m) strike(s,e)
 end
 local function launchTick(s) X.launches(1,function(m) standardMissile(s,m) end) if s.fourth then X.launches(4,function(m) nuke(s,m) end) end end
 
 ---------------------------------------------------------------- Cordium beam: replaces the gun
-local function beamOff(s) local b=s.od.beam s.od.beam=nil if valid(b) then b:K2_DestroyActor() end end
+local function floorOf(s) return math.max(1,CFG.overload_floor*s.full) end   -- the health at which an overload ends
+local function reach(s) return s.od.over and CFG.overload_range or CFG.beam_range end
+local function beamOff(s,at_once)         -- it fades within 0.15 s
+ local o=s.od local b=o.beam o.beam=nil if not valid(b) then return end if at_once then b:K2_DestroyActor() return end
+ b:SetLifeSpan(0.5) o.pulses[#o.pulses+1]={b=b,stop=s.now+0.15,fade=0.15,far=reach(s),width=b.BeamWidth}
+end
 function OD.shell(s,a)                    -- the stock gun still fires, which tells when the trigger is held; its shells are removed
  a.g_BaseDamage=0 a:SetActorHiddenInGame(true) a:SetLifeSpan(0.01) s.od.trigger=s.pawn:GetGameTimeSinceCreation()   -- s.now is the last tick's time, too old at a very low frame rate
 end
-local function beamHit(s,from,d,seconds)  -- the damage of a time of burning, to every enemy along the line
- local o=s.od local reach,show=1500+1500*o.width,s.now>=o.spark if show then o.spark=s.now+0.3 end
- for _,e in ipairs(s.list) do if alive(e) then local v=sub(where(e),from) local k=dot(v,d) if k>0 and k<CFG.beam_range*100 and len(sub(v,{X=d.X*k,Y=d.Y*k,Z=d.Z*k}))<reach and X.hurt(e,now(s,'beam_damage')*seconds) then s.count.beamHits=s.count.beamHits+1 if show then X.burst(where(e),1) end end end end
+-- A beam, or a slug of the railgun burst or of an orbital strike, that crosses an open Cordium sphere splits there: short beams jump from the sphere to the nearest enemies around it. Those inside any open sphere burn already. In an overload twice as many jump, and the beam also jumps on from the enemies it burns.
+local function jump(s,lit,far,burning)    -- lit: the spheres or enemies it jumps from, {q=sphere or {kind='enemy',a=actor}, at=place, r=radius, n=0}; far: how far; burning: enemies left out
+ local o=s.od far=far or CFG.split_range local most=CFG.split_targets*(o.over and 2 or 1)
+ local L,open={},{} for _,q in ipairs(s.spheres) do local r=valid(q.a) and X.sphereRadius(q) or 0 if r>0 then open[#open+1]={at=vec(q.a:K2_GetActorLocation()),r=r} end end
+ local function burns(e) for _,o in ipairs(open) do if len(sub(where(e),o.at))<o.r then return true end end end
+ for _,e in ipairs(s.list) do if alive(e) then local best,bd for _,l in ipairs(lit) do local x=len(sub(where(e),l.at)) if x<far*100 and (not bd or x<bd) then best,bd=l,x end end if best and not burns(e) and not (burning and burning[e]) then L[#L+1]={e=e,l=best,d=bd} end end end
+ table.sort(L,function(a,b) return a.d<b.d end)
+ for _,x in ipairs(L) do local l=x.l if l.n<most then l.n=l.n+1
+ local b=pulse(s,l.at,where(x.e),6,0.25,0.3,0.15,{l.q,x.e}) if o.over then b:ChangeBeamColor(RED) end if X.hurt(x.e,CFG.split_damage,true) then s.count.splitHits=s.count.splitHits+1 X.burst(where(x.e),1) end end end
+end
+local beamHit
+local function beamEnd(s)                 -- with the damage that is still due
+ local o=s.od if not o.beam then return end if o.burn>0 and o.last then beamHit(s,X.place(o.last[1]),o.last[2],o.burn) end o.burn=0 beamOff(s)
+end
+function beamHit(s,from,d,seconds)          -- the damage of a time of burning, to every enemy along the line
+ local o=s.od local near,show=1500+1500*o.width,s.now>=o.spark if show then o.spark=s.now+0.3 end local lit,burning={},{}
+ for _,e in ipairs(s.list) do if alive(e) then local v=sub(where(e),from) local k=dot(v,d) if k>0 and k<reach(s)*100 and len(sub(v,{X=d.X*k,Y=d.Y*k,Z=d.Z*k}))<near then
+  burning[e]=true if #lit<2 then lit[#lit+1]={q={kind='enemy',a=e.a},at=where(e),r=0,n=0} end
+  if X.hurt(e,now(s,'beam_damage')*seconds) then s.count.beamHits=s.count.beamHits+1 if show then X.burst(where(e),1) end end end end end
+ if o.over and #lit>0 and s.now>=o.arc then o.arc=s.due(o.arc,CFG.split_reload) jump(s,lit,CFG.overload_arc,burning) end
+end
+local function split(s,from,d)            -- the beam: again and again while it is in a sphere
+ local o=s.od if CFG.split_targets<=0 or s.now<o.split then return end local lit={}
+ for _,q in ipairs(s.spheres) do local r=valid(q.a) and X.sphereRadius(q) or 0 if r>0 then
+  local at=vec(q.a:K2_GetActorLocation()) local v=sub(at,from) local k=math.max(0,math.min(reach(s)*100,dot(v,d))) if len(along(v,d,-k))<r then lit[#lit+1]={q=q,at=at,r=r,n=0} end end end
+ if #lit>0 then o.split=s.due(o.split,CFG.split_reload) jump(s,lit) end
+end
+function OD.splitSlug(s,a,from) if CFG.split_targets>0 then s.od.rails[#s.od.rails+1]={a=a,at=X.fix(from),t=s.now,hit={}} end end
+local function railTick(s)                -- a slug of the burst or of a strike: once per sphere, as it flies in. g.at: its place at the last tick
+ for i=#s.od.rails,1,-1 do local g=s.od.rails[i] if s.now-g.t>5 or not valid(g.a) then table.remove(s.od.rails,i)
+  else local from,to=X.place(g.at),vec(g.a:K2_GetActorLocation()) g.at=X.fix(to) local way=sub(to,from) local w=dot(way,way)
+   for _,q in ipairs(s.spheres) do local r=valid(q.a) and not g.hit[q] and X.sphereRadius(q) or 0 if r>0 then
+    local at=vec(q.a:K2_GetActorLocation()) local v=sub(at,from) local k=w>0 and math.max(0,math.min(1,dot(v,way)/w)) or 0 if len(along(v,way,-k))<r then g.hit[q]=true jump(s,{{q=q,at=at,r=r,n=0}}) end end end
+  end
+ end
 end
 local function beamTick(s,dt)
- local o=s.od local on=s.now-o.trigger<0.25 and o.charge>0
- if on then
-  local full=math.max(now(s,'beam_seconds'),0.01) local spent=math.min(dt/full,o.charge) o.charge=o.charge-spent o.burn=o.burn+spent*full s.busy=math.max(s.busy,s.now+1) X.refresh()
-  local p,f=nose(s) local from=along(p,f,1500) local best,bd,d
-  for _,e in ipairs(s.list) do if alive(e) then local v=sub(where(e),from) local a=len(v)<CFG.beam_range*100 and dot(unit(v),f) or -2 if a>math.cos(math.rad(CFG.beam_assist)) and (not bd or a>bd) then best,bd=e,a end end end
+ local o=s.od
+ if s.now-o.trigger<0.25 and (o.over or not o.empty and o.charge>0) then
+  if o.over then o.burn=o.burn+dt*CFG.overload_power
+  else local full=math.max(now(s,'beam_seconds'),0.01) local spent=math.min(dt/full,o.charge) o.charge=o.charge-spent o.burn=o.burn+spent*full end s.busy=math.max(s.busy,s.now+1) X.refresh()
+  local p,f=nose(s) local from=along(p,f,1500) local best,bd,d local cone,keep=math.rad(CFG.beam_assist),s.now-(o.aimed or -9)<0.3 and o.aim
+  for _,e in ipairs(s.list) do if alive(e) then local v=sub(where(e),from) local a=len(v)<reach(s)*100 and math.acos(math.max(-1,math.min(1,dot(unit(v),f)))) or 9 if a<cone then if e==keep then a=a-math.rad(CFG.beam_hold) end if not bd or a<bd then best,bd=e,a end end end end o.aim,o.aimed=best,s.now   -- the target it burns already wins by beam_hold degrees
   d=best and unit(sub(where(best),from)) or f
-  local width=now(s,'beam_width') if o.beam and o.width~=width then beamOff(s) end
-  if not valid(o.beam) then o.width=width o.beam=pulse(s,from,along(from,d,CFG.beam_range*100),width) o.beam.RootComponent:K2_AttachToComponent(s.pawn.RootComponent,FName('None'),1,1,1,false) end
+  local width=now(s,'beam_width')*(o.over and 1.5 or 1) if o.beam and o.width~=width then beamOff(s) end
+  if not valid(o.beam) then o.width=width o.beam=pulse(s,from,along(from,d,reach(s)*100),width) o.beam.RootComponent:K2_AttachToComponent(s.pawn.RootComponent,FName('None'),1,1,1,false) if o.over then o.beam:ChangeBeamColor(RED) end end
   o.last={X.fix(from),d} o.beam:K2_SetActorLocationAndRotation(from,face(s,from,d),false,{},true) o.beam:SetLifeSpan(1)
-  if o.burn>=0.1 then beamHit(s,from,d,o.burn) o.burn=0 end   -- o.burn: seconds of charge spent whose damage is still due
+  o.beam.BeamWidth=width*1.41*(o.over and 1 or 0.5+0.5*math.min(1,o.charge/0.2))   -- narrower over the last fifth of the charge: it is about to end
+  if o.burn>=0.1 then beamHit(s,from,d,o.burn) o.burn=0 end   -- o.burn: seconds of burning whose damage is still due
+  split(s,from,d)
  else
-  if o.beam then if o.burn>0 and o.last then beamHit(s,X.place(o.last[1]),o.last[2],o.burn) end o.burn=0 beamOff(s) end
+  beamEnd(s)
   if s.now-o.trigger>0.5 then o.charge=math.min(1,o.charge+dt/now(s,'beam_recharge')) end
  end
  -- the gun's ammunition count shows the charge; after a full discharge the gun stays empty until a fifth is back
- if o.charge<=0 then o.empty=true elseif o.charge>=0.2 then o.empty=false end
- s.pawn.GunAmmo=o.empty and 0 or math.ceil(o.charge*100)
+ if o.charge<=0 then o.empty=true elseif o.charge>=0.2 then if o.empty then X.sound('charge',0.3,1.7) end o.empty=false end
+ s.pawn.GunAmmo=o.over and math.max(1,math.ceil(100*(s.hp-floorOf(s))/(s.full-floorOf(s)))) or o.empty and 0 or math.ceil(o.charge*100)   -- in an overload: the health that is left for it
 end
 
----------------------------------------------------------------- sentinels: two beams from the fin tips that shoot down missiles and hit close enemies
+---------------------------------------------------------------- sentinels: beams from the fin tips, in phase 4 also from the wing tips, that shoot down missiles and hit close enemies
 local THREAT={AAD_C=true,SR_C=true,XMA_C=true,HISM_C=true,QAAM_C=true,SAAM_C=true,HVSM_C=true,MSSL_C=true}
 function OD.spawned(s,a,n)                -- called for every actor that appears in the mission
  if n=='BP_Nuke_CR_C' then return OD.explosion(s,a) end
@@ -156,7 +223,7 @@ end
 function OD.missiles(s)                   -- fills the lists with the missiles that are there already
  s.od.idle,s.od.threats={},{} for _,m in ipairs(FindAllOf('MISSILE_BASE_C') or {}) do if valid(m) then OD.spawned(s,m,m:GetClass():GetFName():ToString()) end end
 end
-local function sortMissiles(s)
+function sortMissiles(s)
  local o=s.od for i=#o.idle,1,-1 do local m=o.idle[i]
   if not valid(m) then table.remove(o.idle,i) elseif m.s_launched then table.remove(o.idle,i) if m.g_Team~=s.pawn.g_Team then o.threats[#o.threats+1]=m end end
  end
@@ -170,26 +237,49 @@ local function sentinelTick(s)
   if not valid(m) then table.remove(o.threats,i) elseif not m.s_launched then table.remove(o.threats,i) o.idle[#o.idle+1]=m
   else local u=m.t_Target if valid(u) and u:GetAddress()==s.unit:GetAddress() then local d=len(sub(vec(m:K2_GetActorLocation()),here)) if d<CFG.sentinel_defence*100 and (not near or d<near.d) then near={m=m,d=d} end end end
  end
- for _,q in ipairs(o.guns) do
-  if near and s.now>=q.guard then q.guard=s.now+now(s,'sentinel_defence_reload') local at=vec(near.m:K2_GetActorLocation())
+ local n,far,reload,defence=now(s,'sentinel_count'),CFG.sentinel_range,now(s,'sentinel_reload'),now(s,'sentinel_defence_reload') if o.over then far,reload,defence=CFG.overload_sentinel_range,CFG.overload_sentinel_reload,CFG.overload_sentinel_reload end
+ n=math.min(n,#o.guns) local turn=o.turn for j=1,n do local i=(turn+j-1)%n+1 local q=o.guns[i]   -- begins with the gun after the one that fired last, so that none waits longer than the others
+  if near and s.now>=q.guard then q.guard=s.now+defence local at=vec(near.m:K2_GetActorLocation())
    sentinelBeam(s,q,nil,at) for k,m in ipairs(o.threats) do if m==near.m then table.remove(o.threats,k) break end end near.m.g_BaseDamage=0 near.m:ForceExplosion() s.count.intercepts=s.count.intercepts+1 near=nil
-  elseif s.now>=q.fire then q.fire=s.due(q.fire,now(s,'sentinel_reload'))
-   X.refresh() local e local best=CFG.sentinel_range*100 for _,x in ipairs(s.list) do local d=len(sub(where(x),here)) if d<best and alive(x) then e,best=x,d end end
-   if e then s.busy=math.max(s.busy,s.now+1) sentinelBeam(s,q,e) X.hurt(e,CFG.sentinel_damage,true) s.count.sentinel=s.count.sentinel+1 end
+  elseif s.now>=q.fire and s.now>=o.gap then local wait=reload q.e=nil   -- one after the other, not all at once
+   X.refresh() local e local best=2*far*100 local f=vec(s.pawn:GetActorForwardVector())
+   for _,x in ipairs(s.list) do local v=sub(where(x),here) local d=len(v) if d<far*100 and alive(x) then if dot(v,f)<0 then d=d*0.5 end   -- pursuers count as half as far away: the other weapons cannot reach them
+    local k=0 for j=1,n do if o.guns[j].e==x then k=k+1 end end if k>1 then d=d+far*100 end if d<best then e,best=x,d end end end   -- two on the nearest enemy, the next two on another one if there is one
+   if not e then o.gap=s.now+(s.now<s.busy and 0.05 or 0.5)   -- nobody in range: the guns stay ready and look again, less often while every look scans all units
+   else o.turn=i q.e,q.fire=e,s.due(q.fire,wait) o.gap=s.now+wait/n/2 s.busy=math.max(s.busy,s.now+1) sentinelBeam(s,q,e) X.hurt(e,CFG.sentinel_damage,true) s.count.sentinel=s.count.sentinel+1 end
   end
  end
 end
 
 ---------------------------------------------------------------- phase change: a shock wave destroys the enemy missiles around the aircraft and hurts close enemies
 local function shockTick(s)
- local o=s.od if not o.shock then return end o.shock=nil sortMissiles(s) o.charge=1 o.empty=false
- local here=vec(s.pawn:K2_GetActorLocation()) local q=X.fix(here) local R=CFG.shock_radius*100 local n,h=0,0
+ local o=s.od if not o.shock then return end o.shock=nil o.charge=1 o.empty=false s.pawn.GunAmmo=o.over and s.pawn.GunAmmo or 100
+ local here=vec(s.pawn:K2_GetActorLocation()) local q=X.fix(here) local R=CFG.shock_radius*100 local n,h=clearMissiles(s,here,R),0
  for i=1,3 do X.later((i-1)*0.12,function() ring(s,X.place(q),R*i/3,6*i,0.6,0.4) end) end
- for i=#o.threats,1,-1 do local m=o.threats[i]
-  if valid(m) and m.s_launched and m.g_Team~=s.pawn.g_Team then local p=vec(m:K2_GetActorLocation()) if len(sub(p,here))<R then table.remove(o.threats,i) m.g_BaseDamage=0 m:ForceExplosion() X.burst(p,1) n=n+1 end end
- end
  X.refresh(true) for _,e in ipairs(s.list) do if e.d>=CFG.shock_damage_radius*100 then break end if alive(e) and X.hurt(e,CFG.shock_damage) then X.burst(where(e),1) h=h+1 end end
  s.count.shocked=s.count.shocked+n X.log(string.format('shock wave: %d missiles destroyed, %d enemies hit',n,h))
+end
+
+---------------------------------------------------------------- overload: in the last phase the next-phase key burns the last health bar for everything the aircraft has
+local LEAST=3                             -- seconds that an overload lasts at least, and needs health for
+local function overload(s,on)
+ local o=s.od if on==(o.over or false) or on and not o.offer or not on and s.hp>floorOf(s) and s.now-o.since<LEAST then return end
+ if not on then beamEnd(s) end o.over=on X.haste(on and math.max(1,CFG.overload_haste) or 1) o.shock=true
+ if on then o.since,o.rain=s.now,s.now X.show(3) X.sound('boom',1,0.6) X.sound('charge',1,0.6) else o.again=s.now+CFG.overload_reload X.sound('boom',1,1.2) end
+ X.log(on and 'overload' or string.format('overload over after %.1f s',s.now-o.since))
+end
+local function killTick(s)                -- in the last phase the units you destroy give health, by the game's own count and score
+ local o=s.od if not valid(o.game) then o.game=FindFirstOf('WingmanInstance_C') if not valid(o.game) then return end end
+ local k,p=o.game.STAT_KillsTemp,o.game.AccumulatedScore if s.last and o.kills and k>o.kills and p>o.points and s.hp>0 then local h=math.min(s.full,s.hp+(p-o.points)*CFG.kill_health) s.count.healed=s.count.healed+h-s.hp s.hp=h end
+ o.kills,o.points=k,p
+end
+local function overloadTick(s,dt)
+ if s.hurried then X.settle() end
+ local o=s.od local floor=floorOf(s) s.last=s.phase==#X.cfg.phase_health
+ local able=not o.over and CFG.overload_power>0 and s.last and s.hp>floor and s.hp>=floor+LEAST*CFG.overload_cost o.offer=able and s.now>=o.again o.wait=able and not o.offer and o.again-s.now or nil if not o.over then return end
+ s.hp=math.max(floor,s.hp-CFG.overload_cost*dt) s.count.overload=s.count.overload+dt if s.hp<=floor then return overload(s,false) end
+ if CFG.overload_strike>0 and s.now>=o.rain then s.busy=math.max(s.busy,s.now+1) s.far=math.max(s.far,s.now+1) X.refresh()   -- slugs from orbit by themselves
+  local e=X.current() if not e or e.d>CFG.strike_range*100 then e=X.inFront(1,60,CFG.strike_range*100)[1] end if e then o.rain=s.due(o.rain,CFG.overload_strike) strike(s,e,CFG.overload_strike_slugs) else o.rain=s.now+0.5 end end
 end
 
 ---------------------------------------------------------------- flak trail: flares leave bursts behind the tail, which hurt pursuers and stop missiles that fly into them
@@ -215,20 +305,20 @@ end
 
 ---------------------------------------------------------------- calls from main.lua
 function OD.start(s)
- s.od={haze={},pulses={},flying={},slugs={},trigger=-9,charge=1,burn=0,threats={},idle={},watch=0,guns={{at={-1017,411,280},guard=0,fire=0},{at={-1017,-411,280},guard=0,fire=1}},spark=0,clouds={},ready=true}
+ s.od={haze={},pulses={},flying={},slugs={},trigger=-9,charge=1,burn=0,threats={},idle={},watch=0,guns={{at={-1017,411,280},guard=0,fire=0},{at={-1017,-411,280},guard=0,fire=1},{at={-568,925,14},guard=0,fire=0},{at={-568,-925,14},guard=0,fire=0}},gap=0,turn=0,split=0,arc=0,again=0,overload=overload,spark=0,clouds={},rails={},splitSlug=OD.splitSlug,ready=true}
  local name,about=X.text('ORS'),X.about('Orbital strike','轨道打击')   -- first, so that a failure here leaves the stock weapon as it was
  X.guard('EUBM slot',X.fourthWeapon,'EUBM',{ammo=CFG.nuke_count,reload=CFG.nuke_reload,range=CFG.nuke_range})   -- before the launcher change: after it, the game puts the missile into slot 3
  X.guard('ORS launcher',X.oneLauncher,'MSSL') local row=s.pawn.w_WeaponInventory[1] row[X.fields.name]=name row[X.fields.about]=about row[X.fields.range]=CFG.strike_range row[X.fields.ammo]=CFG.strike_ammo row[X.fields.reload]=CFG.strike_reload s.armed[1]=true
- for _,k in ipairs{'nukes','nukeHits','strikes','beamHits','intercepts','sentinel','shocked','flakHits'} do s.count[k]=0 end
+ for _,k in ipairs{'nukes','nukeHits','strikes','beamHits','intercepts','sentinel','shocked','flakHits','strikeTurns','splitHits','overload','healed','blasted','nukeTurns'} do s.count[k]=0 end
  X.guard('missile list',OD.missiles,s)
 end
-function OD.tick(s,dt) X.guard('launch',launchTick,s) X.guard('EUBM',nukeTick,s) X.guard('blast screen',hazeTick,s) X.guard('ORS',strikeTick,s) X.guard('beam',beamTick,s,dt) X.guard('sentinels',sentinelTick,s) X.guard('shock wave',shockTick,s) X.guard('fading',pulseTick,s) X.guard('flak trail',flakTick,s) end
+function OD.tick(s,dt) X.guard('launch',launchTick,s) X.guard('EUBM',nukeTick,s) X.guard('blast screen',hazeTick,s) X.guard('ORS',strikeTick,s) X.guard('kills',killTick,s) X.guard('overload',overloadTick,s,dt) X.guard('beam',beamTick,s,dt) X.guard('slugs',railTick,s) X.guard('sentinels',sentinelTick,s) X.guard('shock wave',shockTick,s) X.guard('fading',pulseTick,s) X.guard('flak trail',flakTick,s) end
 -- The aircraft is gone: without the script an EUBM would explode with the game's lasting orange screen and jammer, and a blast's screen would stay.
 function OD.endBlasts(s)
  for _,h in ipairs(s.od.haze) do if valid(h.a) then h.a.PostProcess.bEnabled=false end end
  for _,m in ipairs(s.od.flying) do if valid(m.a) then m.a:K2_DestroyActor() end end s.od.haze,s.od.flying={},{}
 end
-function OD.stop(s) beamOff(s) end
-function OD.report(s) local c=s.count return string.format(', EUBM %d (%d hits), strikes %d, beam hits %d, sentinels %d shots, %d missiles stopped, %d by shock waves, flak hits %d',c.nukes,c.nukeHits,c.strikes,c.beamHits,c.sentinel,c.intercepts,c.shocked,c.flakHits) end
+function OD.stop(s) beamOff(s,true) if s.od.over and valid(s.pawn) then X.haste(1) end end
+function OD.report(s) local c=s.count return string.format(', EUBM %d (%d hits, %d missiles), strikes %d, beam hits %d, sentinels %d shots, %d missiles stopped, %d by shock waves, flak hits %d, split beam hits %d, overload %.0f s, %.0f health for kills',c.nukes,c.nukeHits,c.blasted,c.strikes,c.beamHits,c.sentinel,c.intercepts,c.shocked,c.flakHits,c.splitHits,c.overload,c.healed) end
 return OD
 end

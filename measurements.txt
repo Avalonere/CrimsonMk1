@@ -94,3 +94,40 @@ Health one enemy fighter (kept at 9000) lost to one use of each weapon, C_M20, t
   ORS 125 (125). BML-U, 24 missiles: 360 360 345 (360). Railgun burst 120 (120)
   beam, one full charge in phase 1: 240 (240). Sentinels: 8 per shot (8). Shock wave: 30 (30). Flak trail, phase 2: 6 bursts, 60 (60)
   EUBM at a free fighter, others 700, 1400 and 1700 m beside it (300, 202, 104, 0): at 10-12 fps 281 198 102 0, 286 203 106 0, 291 201 103 0; at 34-45 fps 290 199 102 0, 285 203 106 0, 285 198 100 0
+
+Health of the real boss at the start of each phase, C_M22, no modifiers active; the damage that emptied each bar was the same, in hits of 10: Easy 250 250 250 125, Normal 400 400 400 200, Hard 500 500 500 375, Mercenary 750 750 750 750
+Overload in phase 4, real key presses, C_M20: started by K held 0.7 s, 30 health a second, ends at 375 of 750 health; K cannot start it there; a press within the first 3 s does not end it; not offered with 460 health, offered with 470; offered again 10 s after the end; in the boss version K does nothing in phase 4
+ Seconds between shots with the trigger pulled all the time, before / in / after the overload: BML-U 5.2 / 1.8 / 5.2, RG 5.4 / 2.0 / 5.4, ORS 8.2 / 2.9 / 8.2, Cordium spheres 18.5 / 6.3; every weapon was ready at the start of the overload although it had fired 1 s before
+ Beam alone at an enemy held 4.5 km ahead with three others 700 m around it: 124 damage a second to it, slugs from orbit included, 89 to the others; without the overload 0 at that distance
+ The game's own module key with flares equipped, pressed all the time: every 2.8-3.0 s in an overload, 7.0-7.2 s before and after
+ Loaded and reloading rounds per slot during six overloads in 20 s and 12 s after them: never more than 1 loaded, never below 0
+ Beam on 14 enemies within 600 m of each other, msi, 2560x1440, while filming: 102 frames a second without an overload, 90 in one without its arcs, 89 with them (15 short beams at once), longest frame 16-18 ms; 103 with nothing firing
+Health for kills in phase 4: vehicle (score 100) 10, turret (150) 15, fighter (250) 25; enemies destroyed by nobody in particular 0
+ Overload from 750 health among 10 fighters, a test script flying, no damage taken, msi: all destroyed in 8.2 s with 697 health left; it ended after 19.0 s. Three ground kills after it: 375 to 410 health
+ Everything firing, the same four at 2.5 km, msi: 271 damage a second to the first and 243 to the others, sentinels 9.9 shots a second
+ Free fight on msi, a test script flying and firing everything, 8 fighters with 5 times their health placed 4-7 km ahead: seven destroyed after 18.5 s without and 8.8 s with the overload, all after 18.7 and 12.1 s. Updates a second 76 and 59, longest 27 and 34 ms
+ A press on a gun with 0 rounds fires no shell; with 1 round it does. Trigger held on after the charge has run out: no shells
+Beam through a sphere 1.5 km ahead, 4 enemies held 1 km from its centre, C_M20 and C_M10: 3 s of beam 88 88 88 0 (8 every 0.3 s to three of them); without the sphere 0 0 0 0; sphere 800 m off the nose 0 0 0 0
+ In a fight flown by a test script: one salvo, beam in a sphere for 3.0 s, 10 hits by short beams
+ Railgun burst through a sphere 5.5 km ahead, one enemy in its middle, 4 held 1 km from it: 48 48 48 0 around it (8 for each of the 6 slugs), first after 4.8 s; without the sphere 0 0 0 0
+ Frame rate on msi, 2560x1440, C_M20, phase 4: 95 without firing, 91-92 with the beam splitting at a sphere
+Sentinels, enemies held 700 m ahead: phase 1 1.00 shots a second; phase 4 3.33 shots, 28 damage a second, at least 0.15 s between two shots, two of the four on each of the nearest two enemies. 6 missiles fired at the player at once, stopped within 1 s: phase 1 2, phase 4 4
+ Enemy that appears 1 km away, wait for the first shot, 8 times each: phase 1 0.29-0.72 s, phase 4 0.12-0.90 s; 1.7 scans of all units a second while nobody is in range
+Orbital strike on groups at 3 km, everybody else 90 km away, destroyed: 3 fighters 2 (the third left with 10 of 35), 1 fighter 1, 5 ground units (10 health) 5, 2 fighters at 7 km 2. 2 fighters with 1000 health: all five slugs on the target, 125
+EUBM blast, missiles held around it: enemy at 500 m and 1400 m destroyed, enemy at 2000 m and own at 500 m fly on; without the clearing all four fly on
+Railgun spheres at 2.5 km, a selected enemy with 9000 health among others with 35, slugs meant for it of 45: 27 among 3 and among 9 others; without a share of its own 26 and 1
+EUBM fired at an enemy off to the side, its distance from the nose's line: 9 m after 1.2 s, 41 m after 1.7 s, 157 m after 3.3 s
+Railgun burst fired straight ahead with an open Cordium sphere 800 m behind the aircraft: no split beams; from inside a sphere 6
+Beam through one of two open spheres 1.2 km apart, 2 enemies in the other one, 2 in neither: 0 0 in the other, 88 88 free in 3 s
+Micro-missile volleys at a fighter in a 20 degrees a second turn, 2 volleys: 30 of 30 at 20 and at 26 frames a second; with the plain 30 m fuse 7 of 30 at 20 and 27 of 30 at 27
+Sentinels in phase 1, one enemy 500 m ahead and one 800 m behind, 6 s: 48 health from the one behind, 0 from the one ahead
+Volley and 1 s later a burst at 7 fighters with 30 health: 6 destroyed; the same when the burst takes account of the missiles on their way
+Mission loaded again while 25 spheres were in the air: none left when the next aircraft appeared
+Sphere that opens behind a railgun slug 1.5 s after its launch, its far edge 100 m short of the slug: no split beam
+Micro-missiles flown into the ground: s_launched false at once, the actor stays valid and motionless for seconds; the script drops them in the same tick
+Beam, two enemies 3 km ahead at 1 degree left and right, each in turn 0.4 degrees nearer: 0 and 1 changes of target in 3 s; without beam_hold 4 and 4
+Orbital strike at an enemy that flies 300 m towards another one, 1.7 km away, after the last slug has left, and is destroyed: 3 slugs turn to the other one, 75 damage
+Phase change: view 67.2, 77.0 at its widest, 67.2 again after 0.9 s; when the flight ends in the middle of it, 67.2 at once
+The game's own flares (stock module key), ready again after 7.0 s
+Orbital strike through an open sphere on its target 3 km ahead, 4 enemies held 1 km around it: target 125, around it 40 to each of three (8 for each of the 5 slugs)
+EUBM whose target, 5 km ahead, is destroyed 3 s after the launch, another enemy 2 km from it, 37 degrees off the nose by then: turns, comes within 139 m, 283 damage; without a turn by the script it flies straight on and passes at 2.2 km
