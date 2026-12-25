@@ -182,15 +182,17 @@ local function share(L,from)
  local best,bs for _,e in ipairs(L) do local s=due[e] and due[e]*CFG.slug_damage*scale()*slugHits(e,len(sub(where(e),from)))/e.a.g_Health or 0 if s<1 then best=e break end if not bs or s<bs then best,bs=e,s end end
  if best then S.shots[#S.shots+1]={e=best,t=S.now+len(sub(where(best),from))/SLUG_SPEED+0.2} end return best
 end
-local function noseShot()
- local o,f=vec(S.pawn:K2_GetActorLocation()),vec(S.pawn:GetActorForwardVector()) local from=below(along(o,f,1500)) local d=f
+-- A slug that has no enemy to go to: the first one flies along the nose, the others around it, evenly spread over a cone.
+local function noseShot(i,turn)
+ local o,f=vec(S.pawn:K2_GetActorLocation()),vec(S.pawn:GetActorForwardVector()) local from=below(along(o,f,1500)) local d
  local e=share(inFront(20,25,nil,true),from)
  if e then local a=unit(sub(lead(from,where(e),e.v,SLUG_SPEED),from)) if dot(a,f)>math.cos(math.rad(25)) then d=a end end
- slug(from,d) trail(from,d)
+ if not d and i>0 then local r=math.tan(math.rad(CFG.railgun_cone)) local q=turn+i*2*math.pi/(CFG.railgun_slugs-1) d=unit(along(along(f,vec(S.pawn:GetActorRightVector()),r*math.cos(q)),vec(S.pawn:GetActorUpVector()),r*math.sin(q))) end
+ d=d or f slug(from,d) trail(from,d)
 end
 local function railBurst()                -- replaces the stock single shot
- S.count.burst=S.count.burst+1 S.busy=math.max(S.busy,S.now+2+CFG.railgun_slugs*0.21)
- for i=0,CFG.railgun_slugs-1 do later(i*0.21,noseShot) end
+ S.count.burst=S.count.burst+1 S.busy=math.max(S.busy,S.now+2+CFG.railgun_slugs*0.21) local turn=math.random()*2*math.pi
+ for i=0,CFG.railgun_slugs-1 do later(i*0.21,function() noseShot(i,turn) end) end
 end
 
 -- The boss's missiles home on the player without a lock, so each one gets a target here. In a turning fight they pass

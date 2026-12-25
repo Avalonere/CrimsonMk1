@@ -75,6 +75,9 @@ One shot at a group, destroyed. "Before": missiles shared out for 50% hits, Over
  railgun burst, 8 ground units (10 health) held at 2 km: before 1, now 6
  railgun spheres, 8 ground units held at 2.5 km: before 0, now 8; fighters: before 0 of 3, now 4 of 7
 
+Railgun burst with nobody ahead, C_M20, test PC, each slug's angle to the nose and its place around it
+ boss version: 0; 8.0 at 13, 85, 157, 229, 301 degrees. Overdrive: 0; 8.0 at 43, 115, 187, 259, 331. With 8 ground units held at 2 km it still destroys 6
+
 Orbital strike on one freely flying AI fighter, Overdrive, C_M20, 39-43 fps, slugs that hit per strike of 5: 3 km 5 5 5; 7.5 km 5 5 5
 
 Health one enemy fighter (kept at 9000) lost to one use of each weapon, C_M20, test PC, everybody else 90 km away. Place: ahead = kept ahead of the aircraft, still = kept in one spot, free = flying freely. In brackets what the settings allow

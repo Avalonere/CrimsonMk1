@@ -1,5 +1,5 @@
 CRIMSON MK.I - the boss version of the PW-Mk.I, and an Overdrive version
-Version 1.1.0, for Project Wingman 2.1.1A
+Version 1.1.1, for Project Wingman 2.1.1A
 
 Your PW-Mk.I gets the weapons, phases and health of the final boss, or a fan-made loadout that goes further. The mod is
 a UE4SS script. It changes no game files, and it leaves every other aircraft alone.
@@ -34,7 +34,8 @@ BOSS WEAPONS
   RG               From phase 2. A warning flash, then a burst of 6 railgun slugs that lead your target. 5.3 s reload,
                    120 shots. Point the nose within 25 degrees of the target. An enemy gets as many slugs as it should
                    take to destroy it, the next ones ahead get the rest; a distant fighter, which dodges most slugs,
-                   gets the whole burst. In phase 1 it is the stock railgun.
+                   gets the whole burst. With no enemy ahead, the first slug goes straight and the others fan out
+                   around it in a cone. In phase 1 it is the stock railgun.
                    Each slug leaves a trail that hurts enemies who fly into it for 6 s, as the boss's trails hurt you.
   Cordium spheres  From phase 3. 7 spheres fly to the enemies ahead, open after 4 s and burn everything inside for 10 s;
                    they shrink during the last 4 s.
