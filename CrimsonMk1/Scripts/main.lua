@@ -35,6 +35,7 @@ local PATH={
  charge='/Game/Assets/Audio/WorldSound/Cannon/RAILGUNCHARGE.RAILGUNCHARGE',
 }
 local SLUG_SPEED=5500*27.778              -- the boss's slug speed
+local SLUG_REACH=760000                   -- a slug stops after 5 s
 local SPHERE_RADIUS=62500                 -- visible radius of a full-size sphere
 local SPHERE_ARM=4                        -- seconds a sphere travels before it bursts
 local RAIL_ARM=5.3                      -- the same for a railgun sphere
@@ -174,19 +175,20 @@ local function below(at)
  return along(at,down,found and math.max(0,(hit.OutHit or hit).Distance-1500) or 3000)
 end
 -- Slugs fly for seconds, so those on their way count as well: an enemy gets as many as should destroy it, then the next one in L gets them.
--- Once every enemy has enough, the rest go to the least covered one.
+-- Once every enemy has enough, the rest go to the least covered one; with `most`, none when each has `most` times enough.
 -- A fighter turns away from most slugs, so it is worth a whole burst beyond a kilometre or two; other units rarely move out of the way.
 local function slugHits(e,d) return e.a:GetClass():GetFName():ToString():find('Fighter',1,true) and math.max(0.12,math.min(0.9,60000/d)) or 0.9 end
-local function share(L,from)
+local function share(L,from,most)
  local due={} for i=#S.shots,1,-1 do local q=S.shots[i] if S.now>q.t then table.remove(S.shots,i) else due[q.e]=(due[q.e] or 0)+1 end end
- local best,bs for _,e in ipairs(L) do local s=due[e] and due[e]*CFG.slug_damage*scale()*slugHits(e,len(sub(where(e),from)))/e.a.g_Health or 0 if s<1 then best=e break end if not bs or s<bs then best,bs=e,s end end
+ local best,bs,open for _,e in ipairs(L) do local s=due[e] and due[e]*CFG.slug_damage*scale()*slugHits(e,len(sub(where(e),from)))/e.a.g_Health or 0 if s<1 then best,open=e,true break end if not bs or s<bs then best,bs=e,s end end
+ if most and best and not open and bs>=most then return end
  if best then S.shots[#S.shots+1]={e=best,t=S.now+len(sub(where(best),from))/SLUG_SPEED+0.2} end return best
 end
--- A slug that has no enemy to go to: the first one flies along the nose, the others around it, evenly spread over a cone.
+-- An enemy gets up to twice the slugs it should take, in case some miss. A slug that is left over, or has nobody in reach, joins a cone: the first slug of the burst flies along the nose, the others evenly around it.
 local function noseShot(i,turn)
  local o,f=vec(S.pawn:K2_GetActorLocation()),vec(S.pawn:GetActorForwardVector()) local from=below(along(o,f,1500)) local d
- local e=share(inFront(20,25,nil,true),from)
- if e then local a=unit(sub(lead(from,where(e),e.v,SLUG_SPEED),from)) if dot(a,f)>math.cos(math.rad(25)) then d=a end end
+ local L,to={},{} for _,e in ipairs(inFront(20,25,nil,true)) do local v=sub(lead(from,where(e),e.v,SLUG_SPEED),from) local a=unit(v) if len(v)<SLUG_REACH and dot(a,f)>math.cos(math.rad(25)) then L[#L+1]=e to[e]=a end end
+ local e=share(L,from,2) d=e and to[e]
  if not d and i>0 then local r=math.tan(math.rad(CFG.railgun_cone)) local q=turn+i*2*math.pi/(CFG.railgun_slugs-1) d=unit(along(along(f,vec(S.pawn:GetActorRightVector()),r*math.cos(q)),vec(S.pawn:GetActorUpVector()),r*math.sin(q))) end
  d=d or f slug(from,d) trail(from,d)
 end

@@ -32,10 +32,10 @@ BOSS WEAPONS
                    The selected target gets as many as it takes to destroy it, the next enemies ahead get the rest.
                    Missiles whose target is gone turn to another one. They fly about 4.5 km. 5 s reload, 200 shots.
   RG               From phase 2. A warning flash, then a burst of 6 railgun slugs that lead your target. 5.3 s reload,
-                   120 shots. Point the nose within 25 degrees of the target. An enemy gets as many slugs as it should
-                   take to destroy it, the next ones ahead get the rest; a distant fighter, which dodges most slugs,
-                   gets the whole burst. With no enemy ahead, the first slug goes straight and the others fan out
-                   around it in a cone. In phase 1 it is the stock railgun.
+                   120 shots. Point the nose within 25 degrees of the target; slugs reach 7.6 km. An enemy gets up to
+                   twice the slugs it should take to destroy it, the next ones ahead get the rest; a distant fighter,
+                   which dodges most slugs, gets the whole burst. Slugs left over, or with nobody in reach, fan out
+                   around the nose in a cone. In phase 1 it is the stock railgun.
                    Each slug leaves a trail that hurts enemies who fly into it for 6 s, as the boss's trails hurt you.
   Cordium spheres  From phase 3. 7 spheres fly to the enemies ahead, open after 4 s and burn everything inside for 10 s;
                    they shrink during the last 4 s.

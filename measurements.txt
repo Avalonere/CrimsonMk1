@@ -76,7 +76,9 @@ One shot at a group, destroyed. "Before": missiles shared out for 50% hits, Over
  railgun spheres, 8 ground units held at 2.5 km: before 0, now 8; fighters: before 0 of 3, now 4 of 7
 
 Railgun burst with nobody ahead, C_M20, test PC, each slug's angle to the nose and its place around it
- boss version: 0; 8.0 at 13, 85, 157, 229, 301 degrees. Overdrive: 0; 8.0 at 43, 115, 187, 259, 331. With 8 ground units held at 2 km it still destroys 6
+ boss version: 0; 8.0 at 13, 85, 157, 229, 301 degrees. Overdrive: 0; 8.0 at 43, 115, 187, 259, 331. With 8 ground units held at 2 km it destroys 6
+ Aimed and fanned out slugs of one burst: 1 vehicle (10 health) at 2 km 2 + 4, 3 vehicles at 2 km 6 + 0, all three destroyed; 1 vehicle at 8.5 km 0 + 6; 1 fighter (35 health) kept 0.6 km ahead 4 + 2 and 5 + 1, destroyed; 1 and 2 fighters at 2.5 km 6 + 0
+ A slug stops 7.7-7.8 km from its start, after 5 s
 
 Orbital strike on one freely flying AI fighter, Overdrive, C_M20, 39-43 fps, slugs that hit per strike of 5: 3 km 5 5 5; 7.5 km 5 5 5
 
