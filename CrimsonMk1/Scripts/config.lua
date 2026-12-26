@@ -2,9 +2,9 @@
 -- Key names are Unreal's: letters A-Z, One Two Three, F1, ThumbMouseButton, ThumbMouseButton2, MiddleMouseButton, Gamepad_DPad_Down ...
 -- Each action takes a list of keys; {} switches the action off.
 return {
- start_mode='boss',                               -- 'boss', 'overdrive' or 'stock'
- unlock_aircraft=true,                            -- the PW-Mk.I is in the hangar of the campaign and of Frontline 59 from the first mission, free; false: as in the stock game
- boss_mode_keys={'F7'},                           -- boss version on or off, from the next flight on
+ start_mode='boss',                               -- 'boss' (the Crimson version), 'overdrive' or 'stock'
+ unlock_aircraft=true,                            -- the PW-Mk.I is in the hangar of the campaign, Frontline 59 and Conquest from the start, free; false: as in the stock game
+ boss_mode_keys={'F7'},                           -- Crimson version on or off, from the next flight on
  overdrive_mode_keys={'F6'},                      -- Overdrive on or off, from the next flight on
 
  sphere_keys={'G'},                               -- Cordium spheres (phase 3 on)
@@ -31,7 +31,7 @@ return {
  missile_count=15, missile_reload=5, missile_ammo=200,
  railgun_slugs=6,  railgun_reload=5.3, railgun_ammo=120,     -- the burst replaces the stock railgun from phase 2
  railgun_cone=8,                                  -- degrees around the nose at which slugs fan out that no enemy needs; 0 = straight ahead
- hull_aim=1.5,                                    -- the burst strikes the hull of a ship or airship, through its protection, if the nose points at it within this many degrees; 0 = it always takes the turrets first
+ hull_aim=1.5,                                    -- the burst strikes the hull of a ship or airship, through its protection, if the nose points at it within this many degrees, whatever is selected; 0 = the hull gets no preference
  sphere_count=7, rail_sphere_count=9,
  sphere_reload=18.5,                              -- shared by both sphere types in phase 3, separate in phase 4
  sound_volume=1,                                  -- the sounds of launching spheres and orbital strikes, and of Overdrive's beam when it can fire again; 0 = none
@@ -40,7 +40,20 @@ return {
  -- Overdrive only. The damage_scale above does not apply to Overdrive. Distances are metres, times are seconds.
  -- {a,b,c,d} = the value in phases 1 to 4; a single number there applies to all phases.
  overdrive={
-  damage_scale=2,                                                -- for what it shares with the boss version: railgun burst, trails and both sphere types
+  -- The parts that Overdrive adds: false switches one off. The values further below set how strong each part is.
+  gun=true,                                                      -- without the beam: a faster gun that leads its target, with more barrels; false: the stock gun
+  beam=true,                                                     -- the Cordium beam in place of the gun; comes with the hangar's third module
+  orbital_strike=true,                                           -- the ORS and the slugs from orbit in an overload; false: the stock STDM
+  eubm=true,                                                     -- the nuclear missile; false: slot 4 fires the two sphere types in turn, as in the Crimson version
+  splitting=true,                                                -- beam and slugs split at Cordium spheres
+  sentinels=true,                                                -- the beams from the fin tips and wing tips; come with the third module too
+  flak_trail=true,                                               -- flares leave flak bursts behind the tail
+  shock_wave=true,                                               -- at a phase change and at the start and end of an overload
+  overload=true,                                                 -- the next-phase key in the last phase
+
+  start_with_beam=true,                                          -- the third module is chosen when the game starts; false: the flares, with the gun
+
+  damage_scale=2,                                                -- for what it shares with the Crimson version: railgun burst, trails and both sphere types
   nuke_count=4, nuke_reload=30, nuke_damage=300, nuke_radius=1500, nuke_range=8000, nuke_flight=16,
   nuke_haze=6, nuke_fade=4,                                      -- how long the blast colours the screen, and fades out
   strike_slugs=5, strike_damage=25, strike_height=3000,          -- the orbital strike that replaces the STDM
@@ -48,24 +61,28 @@ return {
   strike_spread=1500,                                            -- slugs that the target does not need go to enemies this near to it; 0 = all to the target
   strike_ammo=60, strike_reload=8,                               -- strikes, and seconds until the next one is ready
   missile_count=24, missile_damage=15, missile_fuse=60,          -- BML-U missiles per shot, damage of each, fuse
+  gun_damage=10, gun_speed=2000, gun_barrels={2,3,4,4},          -- of each shell; metres per second; shells per shot. The game fires 5 shots a second
+  gun_assist=3, gun_range=3000,                                  -- the gun leads a target within this many degrees of the nose and this near
   beam_damage=60, beam_range=4000, beam_width={1,1.5,2,3},       -- damage per second
   beam_assist=5, beam_hold=0.5,                                  -- degrees within which the beam bends to a target, and by which another one must be nearer to the nose before it lets go
   beam_seconds={4,5,6,8}, beam_recharge={8,7,6,4},                               -- full charge lasts / returns in
   -- Overload: in the last phase, holding the next-phase key for 0.5 s burns the health bar for the values below; pressing it again ends that.
-  overload_power=2, overload_range=6000,                         -- the beam's damage times this, and its range; it needs no charge. 0 = no overload
+  overload_power=2, overload_range=6000,                         -- the damage of beam and gun times this, and the beam's range; the beam needs no charge, the gun no ammunition, and its shells go through the protection of hulls
   overload_cost=30, overload_floor=0.5,                          -- health per second, and the share of the health bar at which it ends
   overload_reload=10,                                            -- seconds from its end until the next one
-  kill_health=0.1,                                               -- in the last phase: health for every point of score that a unit you destroy is worth. Fighter 250 points, turret 150, vehicle 100
+  kill_health=0.1,                                               -- in the last phase: health for every point of score that a unit you destroy is worth. Fighter 250 points, turret 150, vehicle 100; 0 = none
   overload_haste=3,                                              -- every weapon and the flares are ready at once and reload this many times as fast
   overload_arc=1000,                                             -- the beam jumps on to enemies this near to the one it burns; 0 = it does not
   overload_sentinel_range=3000, overload_sentinel_reload=0.4,    -- for enemies and missiles
   overload_strike=1.5, overload_strike_slugs=2,                  -- slugs from orbit fall by themselves this often; 0 = never
-  split_range=1800, split_damage=8, split_targets=3, split_reload=0.3,   -- a beam, or a slug of the RG or the ORS, through an open Cordium sphere jumps to this many enemies around it, a beam every split_reload seconds; 0 targets = no jump
+  split_range=1800, split_damage=8, split_targets=3, split_reload=0.3,   -- a beam, or a slug of the RG, the ORS or a railgun sphere, through an open Cordium sphere jumps to this many enemies around it; a beam, and the slugs of the railgun spheres, every split_reload seconds
   sentinel_count={2,2,2,4},                                      -- beams: 2 from the fin tips, 4 with the wing tips
   sentinel_range=2000, sentinel_damage=8, sentinel_reload={2,1.6,1.2,1.2},   -- each beam
   sentinel_defence=1200, sentinel_defence_reload={5,4,3,2},      -- missiles aimed at you, shot down inside this distance
   shock_radius=1500,                                             -- a phase change destroys the enemy missiles inside this distance
   shock_damage=30, shock_damage_radius=600,                      -- and hurts the enemies inside this one
+  -- Holding the next-phase key with more than this share of the health bar left also makes every weapon and the flares ready at once, and the shock wave stronger; 1 = never
+  trade_bar=0.5, trade_shock_damage=60, trade_shock_radius=1000,
   flak_bursts={0,6,8,10}, flak_damage=10, flak_radius=120, flak_seconds=3,   -- flares leave bursts behind the tail
  },
 }

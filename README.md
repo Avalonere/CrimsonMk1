@@ -1,15 +1,17 @@
 # Crimson Mk.I
 
+[中文](README.zh-CN.md)
+
 A UE4SS script mod for **Project Wingman** 2.1.1A. Your PW-Mk.I gets the weapons, phases and health of the campaign's final boss, or a fan-made loadout, Overdrive, that goes further. It changes no game files and leaves every other aircraft alone. (The pictures show the last boss's aircraft and weapons.)
 
 **Download:** [Nexus Mods](https://www.nexusmods.com/projectwingman/mods/938) or [GitHub releases](https://github.com/Avalonere/CrimsonMk1/releases)
 
 ![The four phases](screenshots/01-four-phases.jpg)
 
-| Boss version | Overdrive |
+| Crimson | Overdrive |
 |---|---|
 | ![Railgun spheres](screenshots/07-railgun-spheres.jpg) | ![Orbital strike beside the nuclear blast](screenshots/10-overdrive-orbital-strike.jpg) |
-| Missile streams, railgun bursts, Cordium and railgun spheres, with counts, rates and health measured in the real fight on Mercenary | Cordium beam that splits at your spheres, orbital strikes, the game's unused nuclear missile, sentinel beams and a flak trail; in phase 4 an overload that burns your health for all of it at once |
+| Missile streams, railgun bursts, Cordium and railgun spheres, with counts, rates and health measured in the real fight on Mercenary | Cordium beam that splits at your spheres or a faster gun with real shells (your choice in the hangar), orbital strikes, the game's unused nuclear missile, sentinel beams and a flak trail; in phase 4 an overload that burns your health for all of it at once |
 
 ## Install
 
@@ -17,17 +19,18 @@ A UE4SS script mod for **Project Wingman** 2.1.1A. Your PW-Mk.I gets the weapons
 2. Copy the `CrimsonMk1` folder from the zip into `ProjectWingman\Binaries\Win64\ue4ss\Mods`.
 3. Choose the PW-Mk.I in the hangar. It is there from the first mission.
 
-The game starts with the boss version on. `F7` turns it off or on, `F6` Overdrive, from the next flight on. [README.txt](README.txt) describes every weapon, key and setting.
+The game starts with Crimson, the boss's version, on. `F7` turns it off or on, `F6` Overdrive, from the next flight on. [README.txt](README.txt) describes every weapon, key and setting.
 
-Tested in single-player campaign missions and at the start of Frontline 59, with the keyboard. Gamepad, VR and Conquest are untested.
+Tested in single-player campaign missions and at the start of Frontline 59 and Conquest, with the keyboard. Gamepad and VR are untested.
 
 ## In this repository
 
 | Path | Content |
 |---|---|
-| `CrimsonMk1/Scripts/main.lua` | the boss version, phases, HUD, hangar |
+| `CrimsonMk1/Scripts/main.lua` | the Crimson version, phases, HUD, hangar |
 | `CrimsonMk1/Scripts/overdrive.lua` | Overdrive's weapons |
 | `CrimsonMk1/Scripts/config.lua` | settings; `defaults.lua` is its copy, made by `build.py` |
+| `README.txt`, `README_CN.txt` | the manual in English and Chinese, both in the zip |
 | `DESIGN.md` | why the mod behaves as it does, and how the less obvious parts work |
 | `measurements.txt` | the raw numbers behind `DESIGN.md` |
 | `build.py` | packs `release/CrimsonMk1-<version>.zip` |

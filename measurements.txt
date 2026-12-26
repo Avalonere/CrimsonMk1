@@ -36,7 +36,7 @@ Railgun trail, C_M10, test PC. Stock game: distance from the slug's path, health
  player put there 1.2 s after the slug: 5 m 2.0 a second; 15, 30, 60 m nothing
  player there from the start: 9 and 12 m 8.5 from the slug, then 2.0 a second beginning about 1 s later
  AI fighter there from the start: 5 to 25 m 10 from the slug, 30 m nothing; on the trail afterwards nothing
-Mod, boss version, one trail (4 per hit), slugs 20 each:
+Mod, Crimson version, one trail (4 per hit), slugs 20 each:
  starts 28 or 40 m beside and crosses at 150 m/s as the slug passes: 1 trail hit
  starts 18 m beside, slug hits, crosses at once: 0; crosses 2 s later: 1
  stays 60 m beside: 0; half circle of 200 m radius round the back of the trail's start: 0
@@ -64,19 +64,19 @@ Cordium salvo when it opens, C_M20, test PC. Distance from each sphere to the ne
  1 fighter: 848-1215 m, 6.6 volumes
 
 Hits on one freely flying AI fighter, C_M20, test PC in slow motion (fps = frames per second of game time), everybody else far away
- boss version's missiles, 1.5 km ahead, per volley of 15: 14 15 15 at 47 fps; 7 0 5 5 at 34 fps
+ Crimson version's missiles, 1.5 km ahead, per volley of 15: 14 15 15 at 47 fps; 7 0 5 5 at 34 fps
  Overdrive's missiles, 1.5 km ahead, per volley of 24: 24 14 19 24 at 61 fps
  railgun slugs, per burst of 6, 36-45 fps: 0.6 km 6 6 6 6; 1.2 km 6 6 0 6 0; 2 km 0 3 0 0; 4 km 2 1 0 0
 Flight of a micro-missile: 259 m/s at the launch, 494 after 3 s, 902 after 8 s, when it ends 4460 m from its start
 
 One shot at a group, destroyed. "Before": missiles shared out for 50% hits, Overdrive's volley 15; a burst stays on its target until that is destroyed; sphere slugs on the enemy's side
- boss version's missiles, 7 fighters at 1.5 km: before 1, now 1 1 1 and a second one damaged, 9-13 hits (15 missiles are worth 2.1 fighters)
+ Crimson version's missiles, 7 fighters at 1.5 km: before 1, now 1 1 1 and a second one damaged, 9-13 hits (15 missiles are worth 2.1 fighters)
  Overdrive's missiles, 7 fighters at 1.5 km: before 3, now 7
  railgun burst, 8 ground units (10 health) held at 2 km: before 1, now 6
  railgun spheres, 8 ground units held at 2.5 km: before 0, now 8; fighters: before 0 of 3, now 4 of 7
 
 Railgun burst with nobody ahead, C_M20, test PC, each slug's angle to the nose and its place around it
- boss version: 0; 8.0 at 13, 85, 157, 229, 301 degrees. Overdrive: 0; 8.0 at 43, 115, 187, 259, 331. With 8 ground units held at 2 km it destroys 6
+ Crimson version: 0; 8.0 at 13, 85, 157, 229, 301 degrees. Overdrive: 0; 8.0 at 43, 115, 187, 259, 331. With 8 ground units held at 2 km it destroys 6
  Aimed and fanned out slugs of one burst: 1 vehicle (10 health) at 2 km 2 + 4, 3 vehicles at 2 km 6 + 0, all three destroyed; 1 vehicle at 8.5 km 0 + 6; 1 fighter (35 health) kept 0.6 km ahead 4 + 2 and 5 + 1, destroyed; 1 and 2 fighters at 2.5 km 6 + 0
  A slug stops 7.7-7.8 km from its start, after 5 s
 
@@ -84,7 +84,7 @@ Orbital strike on one freely flying AI fighter, Overdrive, C_M20, 39-43 fps, slu
 
 Health one enemy fighter (kept at 9000) lost to one use of each weapon, C_M20, test PC, everybody else 90 km away. Place: ahead = kept ahead of the aircraft, still = kept in one spot, free = flying freely. In brackets what the settings allow
  no weapon: 0. One hit of 20 or 300 takes exactly that from a fighter, an artillery vehicle and a ship's or base's turret
- Boss version
+ Crimson version
   gun, 12 shells, ahead 0.4 km: 120 (10 each). STDM, 2 missiles: 68 (34 each). Stock railgun in phase 1: 100 (100)
   BML-U, 15 missiles: ahead 1.2 km 75, free 75 (75)
   railgun burst without trails, 0.6 km: 120 (120). Trails: 4 per hit (4)
@@ -96,7 +96,7 @@ Health one enemy fighter (kept at 9000) lost to one use of each weapon, C_M20, t
   EUBM at a free fighter, others 700, 1400 and 1700 m beside it (300, 202, 104, 0): at 10-12 fps 281 198 102 0, 286 203 106 0, 291 201 103 0; at 34-45 fps 290 199 102 0, 285 203 106 0, 285 198 100 0
 
 Health of the real boss at the start of each phase, C_M22, no modifiers active; the damage that emptied each bar was the same, in hits of 10: Easy 250 250 250 125, Normal 400 400 400 200, Hard 500 500 500 375, Mercenary 750 750 750 750
-Overload in phase 4, real key presses, C_M20: started by K held 0.7 s, 30 health a second, ends at 375 of 750 health; K cannot start it there; a press within the first 3 s does not end it; not offered with 460 health, offered with 470; offered again 10 s after the end; in the boss version K does nothing in phase 4
+Overload in phase 4, real key presses, C_M20: started by K held 0.7 s, 30 health a second, ends at 375 of 750 health; K cannot start it there; a press within the first 3 s does not end it; not offered with 460 health, offered with 470; offered again 10 s after the end; in the Crimson version K does nothing in phase 4
  Seconds between shots with the trigger pulled all the time, before / in / after the overload: BML-U 5.2 / 1.8 / 5.2, RG 5.4 / 2.0 / 5.4, ORS 8.2 / 2.9 / 8.2, Cordium spheres 18.5 / 6.3; every weapon was ready at the start of the overload although it had fired 1 s before
  Beam alone at an enemy held 4.5 km ahead with three others 700 m around it: 124 damage a second to it, slugs from orbit included, 89 to the others; without the overload 0 at that distance
  The game's own module key with flares equipped, pressed all the time: every 2.8-3.0 s in an overload, 7.0-7.2 s before and after
@@ -136,7 +136,7 @@ Hulls of ships and airships (1.2.1; local PC, 8-15 fps; hull held at 9000 health
  flags after the last turret: ship Immunity true, PermaDisable false; airship both false. Stock gun on a cruiser: hull 25 stays 25 while a turret stands, then dead within 2.5 s
  1.2.0 on a cruiser's hull, Overdrive: beam, sentinels, RG, BML-U 0 each. 1.2.1: beam 240 (one charge), sentinels 48 in 6 s, RG 120, BML-U 360 (24 of 24), ORS 125, EUBM 287, Cordium spheres 156
  1.2.1 on an air cruiser, Overdrive: beam 240, RG 100, BML-U 300 (20 of 24, before the change to the hull's surface), ORS 125, EUBM 285, Cordium spheres 264
- boss version, BML-U on an air cruiser from behind: centre distance 2 and 4 of 15, surface distance 15, 14 and 15 of 15, and one volley at 8 fps that had not arrived when its 10 s were over; from the side 15 before and after
+ Crimson version, BML-U on an air cruiser from behind: centre distance 2 and 4 of 15, surface distance 15, 14 and 15 of 15, and one volley at 8 fps that had not arrived when its 10 s were over; from the side 15 before and after
  whole ship with 3 turrets, 700 m ahead, beam and sentinels: 1.2.0 turrets gone after 0.9 s, hull untouched; 1.2.1 hull destroyed after 2.0 s
  EUBM on a cruiser with 5 turrets: 6 units hit, hull destroyed
  the final boss never sets either flag; in missions 8, 10, 14, 16, 17 and 19 no enemy has only one of them at the start
@@ -146,3 +146,35 @@ Hulls of ships and airships (1.2.1; local PC, 8-15 fps; hull held at 9000 health
  Frontline 59's last mission (MF_06), its own airships, two bursts: nose on an escort 2 km ahead with the staged one 9 km aside, escort's hull 100, staged 0; nose on the staged one, 0 (realstage). With its turrets destroyed the staged one stays protected until the mission starts the next stage (stagekill)
  lines through an airship's hull, more than 5 degrees off its centre: the point beside the centre is within 30 m of the hull for 56 of 65, within 15 m for 47 of 67; the walk along the line finds all, with steps of at least half that distance too (beamscan)
  railgun spheres at a ship's bare hull: 1360 with trails
+
+Early change by key in Overdrive (1.3.0; local PC, 14 fps; everything fired, then K held; dev\lua\trade, tradeover)
+ full bar: slots 1 to 4 loaded, both sphere types and flares ready at once, all fire again; 38 s later one shot loaded in each slot, not two. Shock wave: enemies at 500 and 900 m lose 60, at 1100 m 0
+ bar at 40%: EUBM and flares keep reloading; enemy at 500 m loses 30, at 900 m 0
+ from phase 3 into phase 4 and an overload 1 s later: reload times 8, 5, 5.3, 30 s, in the overload a third of that, afterwards the same as before; one shot loaded in each slot 35 s later
+ Crimson version: K starts phase 2, the BML-U keeps reloading
+ bare air cruiser, wing towards the player, centre 1080 m and surface 791 m away: shock wave of an early change 60 (0 with the distance to the centre), a fighter at 1080 m 0; flak burst 150 m from its centre and 5 m from its surface 10 (0) (shockhull)
+
+With Heavy Units 1.6 (1.3.0; local PC)
+ its tables add 8 aircraft and 16 weapons and change no stock row; it knows its ships by their mesh, this mod the PW-Mk.I by its own
+ Overdrive on a fighter: BML-U 360, RG 120, beam 240, ORS 125, EUBM 285, Cordium spheres 156, as without it. Crimson version phases 1 to 3 and spheres work, also right after a flight in one of its ships, and in MF_06
+ Suriname, Condor and Roosevelt: no phases, no weapons of this mod, their health and weapons as in its README. Condor's Launch Wing: 6 fighters with and without this mod
+ hangars of a new campaign and of Frontline 59 list the PW-Mk.I and all 8. Its ships do not set the large title in the hangar, which keeps the name of the aircraft looked at before, also without this mod
+
+Hits, reloads and settings at 0 (1.3.0; local PC; before the fix -> now)
+ overload at 410 of 750 health, a hit of 85: 375 -> 325 left, the overload ends either way (ovhit)
+ Crimson, railgun fired in phase 1 and phase 2 begun 3 s later: loaded/reloading from 30 s after the shot 2/-1 -> 1/0, right after a burst 1/0 -> 0/1; the bursts leave every 5.4 s either way (railearly)
+ missile_fuse=0, one volley of 24 at a fighter held 800 m ahead, 44-47 fps in slow motion: 0 -> 195 (13 hits)
+ EUBM at a fighter held 7, 12 and 30 m ahead, 5 shots at about 14 fps: the script sees every launch, one frame before the explosion; no jammer stays (nukenear)
+
+Spheres launched together, bare hulls, orbital strikes on hulls (1.3.0; local PC, 13 fps; combo, behead)
+ both salvos at 12 enemies scattered over 3 km around a point 4 km ahead: 1228 damage without splits, 1552 with them (16 splits, 38 hits of 8), at most 10 beams alive, longest frame 107 and 100 ms
+ Crimson burst, nose on an air cruiser without turrets 1.5 km ahead, a fighter 18 degrees aside selected: before, hull 100 of 100 and fighter hit; now hull destroyed after 3.2 s
+ one orbital strike at a turret: cruiser with 5 turrets 6 km ahead and air cruiser with 12 turrets 5 km ahead destroyed with all turrets, after 3 to 4 s
+
+Gun (1.3.0; local PC, 13 fps; shells, shellfly, shellmod, gunfire)
+ stock shell Cannon_GP_C: 10 damage, 5 a second from two ports in turn, 1010 m/s, drop 18 m at 1.0 km, 78 m at 2.1 km, 183 m at 3.2 km, lives 5 s, hit radius 30 m
+ Overdrive without the beam, phase 4, enemy held 1.5 and 2.9 km ahead: 640 and 600 damage in 4 s of firing, 68 and 64 shells; crossing at 250 m/s, 1.5 km: hits whenever it is within 3 degrees; overload at twice the damage without ammunition
+ later build, campaign (C_M20), 1.5 km, 4 s of firing: 480 damage, in an overload 1115 without ammunition; every shell flies at 2000 m/s whatever the aircraft's speed
+ overload's gun on airships that cross at 194 m/s in MF_06 (stagegun), 120 shells each: a protected escort at 2 km loses 890 hull, the one with stages none at 5 and 9 km
+
+Conquest (local PC): from the hangar over the map into the first territory's mission, Crimson and Overdrive arm, phases, livery and HUD as in the campaign
