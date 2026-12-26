@@ -1,5 +1,5 @@
 CRIMSON MK.I - the final boss's PW-Mk.I, and an Overdrive version
-Version 1.3.0, for Project Wingman 2.1.1A
+Version 1.3.1, for Project Wingman 2.1.1A
 
 Your PW-Mk.I gets the weapons, phases and health of the final boss, or a fan-made loadout that goes further. The mod is
 a UE4SS script. It changes no game files, and it leaves every other aircraft alone.
@@ -32,8 +32,8 @@ CHOOSE A VERSION
   For Overdrive, the hangar's module list has a third entry, Cordium beam. It decides about gun and sentinels:
     Flares or AoA limiter    a stronger gun with real shells, no sentinels
     Cordium beam             the Cordium beam in place of the gun, and sentinels; the module key works the flares
-  The game starts with the Cordium beam chosen. Everything else is the same, and you always have both
-  flares and AoA limiter (see N below).
+  The Cordium beam is chosen at first; the mod remembers what you choose, also after a restart. Everything else is
+  the same, and you always have both flares and AoA limiter (see N below).
 
 CRIMSON WEAPONS
   BML-U            From phase 1. A stream of 15 micro-missiles that explode when they pass within 30 m of a target.
@@ -77,10 +77,10 @@ OVERDRIVE WEAPONS (all of them from take-off, the starred ones stronger in each 
   EUBM, slot 4     The game's unused nuclear missile. Select it and fire it like any missile; it flies to the target you
                    selected, or without one to an enemy ahead, close ones first, and reaches about 8 km. If its target
                    is destroyed on the way, it turns to the nearest enemy within 3 km of there. The blast hits every
-                   enemy within 1.5 km and destroys the enemy missiles there; a ring of light marks that distance. A
-                   ship goes down with its turrets in one blast. 4 missiles, 30 s reload. It cannot hurt you or your
-                   allies. The screen turns white and then orange with the flash and clears after about 10 s; the sound
-                   follows, later the farther away the blast is.
+                   enemy within 1.5 km and destroys the enemy missiles there; a thin circle marks that distance
+                   for a moment. A ship goes down with its turrets in one blast.
+                   4 missiles, 30 s reload. It cannot hurt you or your allies. The screen turns white and then orange
+                   with the flash and clears after about 10 s; the sound follows, later the farther away the blast is.
   Spheres          Both types, each with its own reload. The beam and every railgun slug split at an open Cordium
                    sphere that they pass through: short beams jump from it to the three nearest enemies around it, up
                    to 1.8 km away. The beam does so all the time it is in the sphere, a slug of the RG or the ORS once,
@@ -164,18 +164,21 @@ SETTINGS
     phase_look=false           no lights and glow, the stock afterburner, no vapour and no wider view at a phase change
     phase_kick=0               the view does not widen at a phase change
     boss_livery=false          the standard livery stays
-    overdrive={start_with_beam=false, ...}
-                               the flares, with the gun, are chosen when the game starts
     overdrive={...}            all values of the Overdrive weapons; {a,b,c,d} holds the values for phases 1 to 4
-  The overdrive part begins with a switch for each thing that Overdrive adds. All are on; false turns one off:
-    gun                        off: the stock gun while the beam is not chosen
-    beam                       off: no beam; the third module only brings the sentinels
-    orbital_strike             off: the stock STDM, and no slugs from orbit in an overload
-    eubm                       off: slot 4 is ORB and fires the two sphere types in turn, as in Crimson
-    splitting                  off: beam and slugs pass through Cordium spheres without splitting
-    sentinels, flak_trail, shock_wave, overload
-                               off: Overdrive flies without it. Without the shock wave an early phase change still
+  The overdrive part begins with a switch for each thing that Overdrive adds. All are on; change true to false to turn
+  one off, for example splitting=false:
+    beam                       the Cordium beam. Off: every module has Overdrive's gun, and the third module is called
+                               Sentinels and only adds those
+    orbital_strike             the ORS. Off: the stock STDM, and no slugs from orbit in an overload
+    eubm                       the nuclear missile. Off: slot 4 is ORB and fires the two sphere types in turn, as in
+                               Crimson
+    splitting                  beam and slugs split at Cordium spheres. Off: they pass straight through
+    sentinels                  the beams from fin tips and wing tips. Off: none, whatever the module. With beam off as
+                               well there is no third module
+    flak_trail                 the flak bursts behind your flares. Off: plain flares
+    shock_wave                 the blast around you at a phase change and an overload. Off: an early phase change still
                                makes every weapon ready
+    overload                   holding K in phase 4. Off: K does nothing there
 
 HOW CRIMSON DIFFERS FROM THE BOSS
   You keep the stock aircraft's STDM, which the boss does not fire.

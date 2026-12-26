@@ -11,7 +11,11 @@ end
 CRIMSON_GEN=(CRIMSON_GEN or 0)+1          -- a newer copy of this script retires the older one
 local GEN=CRIMSON_GEN
 if CRIMSON and CRIMSON.stop then pcall(CRIMSON.stop) end
-CRIMSON={cfg=CFG,mode=CFG.start_mode,beam=CFG.overdrive.start_with_beam}        -- mode: 'boss', 'overdrive' or 'stock'; beam: Overdrive's own module is chosen in the hangar. Used by the next flight
+CRIMSON={cfg=CFG,mode=CFG.start_mode,beam=true}        -- mode: 'boss', 'overdrive' or 'stock'; beam: Overdrive's own module is chosen in the hangar. Used by the next flight
+-- the module last chosen in the hangar stays chosen after a restart: module.txt holds it
+local CHOICE=(CRIMSON_DIR or dir)..'module.txt'
+do local f=io.open(CHOICE,'r') if f then local choice=f:read('a') or '' f:close() CRIMSON.beam=not choice:find('^gun') end end
+local function choose(beam) CRIMSON.beam=beam local f=io.open(CHOICE,'w') if f then f:write(beam and 'beam' or 'gun') f:close() end end
 local function log(s) print('[CrimsonMk1] '..s..'\n') end
 local lastErr
 local function loop(ms,f) local h h=LoopInGameThreadWithDelay(ms,function() if GEN~=CRIMSON_GEN or f() then CancelDelayedAction(h) end end) end
@@ -621,7 +625,7 @@ RegisterBeginPlayPostHook(function(ctx)
  if GEN~=CRIMSON_GEN or not S or S.mine then return end
  local a=ctx:get() if not valid(a) then return end local n=a:GetClass():GetFName():ToString()
  if S.od then guard('overdrive spawn',OD.spawned,S,a,n) end
- if n~='MISSILE_MICRO_C' and n~='RAILGUN_PLAYER_C' and n~='RAILGUN_C' and not ((has('beam') or has('gun')) and n:find('^C[Aa][Nn][Nn][Oo][Nn]')) then return end
+ if n~='MISSILE_MICRO_C' and n~='RAILGUN_PLAYER_C' and n~='RAILGUN_C' and not (S.od and n:find('^C[Aa][Nn][Nn][Oo][Nn]')) then return end
  local i=a.Instigator if not valid(i) or i:GetAddress()~=S.key then return end
  if n=='MISSILE_MICRO_C' then guard('missile',missileStart,a)
  elseif n=='RAILGUN_C' then guard('sphere slug',sphereSlug,a)
@@ -738,7 +742,7 @@ local function moduleButton(ui,want)
  local L=ui.ModuleList if not valid(L) or not valid(ui.FlareButton) or not valid(ui.AoAButton) then return end
  local b for i=0,L:GetChildrenCount()-1 do local x=L:GetChildAt(i) if x.AssignedEnum==THIRD then b=x break end end
  local name=text(thirdName()) local label=ui.WeaponSelectionList_63
- local function pick() CRIMSON.beam=true ui:UpdateModuleList(0) ui.K2Node_CustomEvent_InModule=THIRD b:SetVisibility(3) ui.FlareButton:Unhighlight() ui.AoAButton:Unhighlight() b:Highlight() if valid(label) and valid(label.Module) then label.Module:SetText(name) end end
+ local function pick() if not CRIMSON.beam then choose(true) end ui:UpdateModuleList(0) ui.K2Node_CustomEvent_InModule=THIRD b:SetVisibility(3) ui.FlareButton:Unhighlight() ui.AoAButton:Unhighlight() b:Highlight() if valid(label) and valid(label.Module) then label.Module:SetText(name) end end
  if not want then if b then b:RemoveFromParent() if ui.K2Node_CustomEvent_InModule==THIRD then ui:UpdateModuleList(0) ui.FlareButton:Highlight() end end return end
  if not b then
   local was=valid(label) and valid(label.Module) and label.Module:GetText()
@@ -746,7 +750,7 @@ local function moduleButton(ui,want)
   b:BindButton(THIRD,name,ui) L:AddChildToVerticalBox(b)
   if CRIMSON.beam then pick() else b:Unhighlight() if was then label.Module:SetText(was) end end
  elseif not entered then if CRIMSON.beam then pick() end
- else local on=ui.K2Node_CustomEvent_InModule==THIRD if on and not CRIMSON.beam then pick() elseif CRIMSON.beam and not on then CRIMSON.beam=false b:SetVisibility(4) b:Unhighlight() end end   -- 3: not to be pressed again
+ else local on=ui.K2Node_CustomEvent_InModule==THIRD if on and not CRIMSON.beam then pick() elseif CRIMSON.beam and not on then choose(false) b:SetVisibility(4) b:Unhighlight() end end   -- 3: not to be pressed again
 end
 loop(100,function() guard('hangar',function()
  local a=valid(pc) and pc:K2_GetPawn() if not a or not valid(a) then return end local kind=a:GetClass():GetFName():ToString()

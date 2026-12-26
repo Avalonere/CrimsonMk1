@@ -1,4 +1,5 @@
 -- Crimson Mk.I settings. Edit, save, restart the game.
+-- 修改并保存后要重启游戏。各项设置的中文说明见 README_CN.txt 的【设置】。
 -- Key names are Unreal's: letters A-Z, One Two Three, F1, ThumbMouseButton, ThumbMouseButton2, MiddleMouseButton, Gamepad_DPad_Down ...
 -- Each action takes a list of keys; {} switches the action off.
 return {
@@ -41,17 +42,23 @@ return {
  -- {a,b,c,d} = the value in phases 1 to 4; a single number there applies to all phases.
  overdrive={
   -- The parts that Overdrive adds: false switches one off. The values further below set how strong each part is.
-  gun=true,                                                      -- without the beam: a faster gun that leads its target, with more barrels; false: the stock gun
-  beam=true,                                                     -- the Cordium beam in place of the gun; comes with the hangar's third module
-  orbital_strike=true,                                           -- the ORS and the slugs from orbit in an overload; false: the stock STDM
-  eubm=true,                                                     -- the nuclear missile; false: slot 4 fires the two sphere types in turn, as in the Crimson version
-  splitting=true,                                                -- beam and slugs split at Cordium spheres
-  sentinels=true,                                                -- the beams from the fin tips and wing tips; come with the third module too
-  flak_trail=true,                                               -- flares leave flak bursts behind the tail
-  shock_wave=true,                                               -- at a phase change and at the start and end of an overload
-  overload=true,                                                 -- the next-phase key in the last phase
-
-  start_with_beam=true,                                          -- the third module is chosen when the game starts; false: the flares, with the gun
+  -- Overdrive 新增功能的开关：改成 false 就关闭。下面的数值决定每项功能的强度。
+  beam=true,             -- the Cordium beam, with the hangar's third module; false: every module has Overdrive's gun, the third is called Sentinels and adds only those
+                         -- 碳铀光束（机库第三个模块）；false：都用强化机炮，第三个模块（改名为哨兵光束）只带哨兵光束
+  orbital_strike=true,   -- the ORS and the slugs from orbit in an overload; false: the stock STDM
+                         -- 轨道打击，以及过载时从轨道落下的弹丸；false：原版 STDM
+  eubm=true,             -- the nuclear missile; false: slot 4 fires the two sphere types in turn, as in the Crimson version
+                         -- 核导弹；false：4 号武器槽轮流发射两种球，和 Crimson 一样
+  splitting=true,        -- beam and slugs split at Cordium spheres
+                         -- 光束和弹丸穿过碳铀球时分裂
+  sentinels=true,        -- beams from the fin tips and wing tips that fire by themselves at missiles and close enemies; come with the third module
+                         -- 哨兵光束：自动拦截导弹、攻击近处的敌人；由第三个模块带来
+  flak_trail=true,       -- flares leave flak bursts behind the tail
+                         -- 高炮尾迹：热诱弹会在机尾后方留下弹幕
+  shock_wave=true,       -- destroys missiles and hurts enemies around you at a phase change and at the start and end of an overload
+                         -- 冲击波：换阶段以及过载开始和结束时，摧毁周围的导弹并伤害敌人
+  overload=true,         -- the next-phase key in the last phase: burn health for everything at once
+                         -- 过载：第 4 阶段按换阶段键，燃烧血量，让所有火力全开
 
   damage_scale=2,                                                -- for what it shares with the Crimson version: railgun burst, trails and both sphere types
   nuke_count=4, nuke_reload=30, nuke_damage=300, nuke_radius=1500, nuke_range=8000, nuke_flight=16,

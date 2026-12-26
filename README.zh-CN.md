@@ -10,7 +10,8 @@
 
 | Crimson | Overdrive |
 |---|---|
-| ![轨道炮球](screenshots/07-railgun-spheres.jpg) | ![轨道打击和核爆](screenshots/10-overdrive-orbital-strike.jpg) |
+| ![轨道炮球](screenshots/07-railgun-spheres.jpg) | ![光束和弹丸穿过碳铀球时分裂](screenshots/15-overdrive-splitting.jpg) |
+| ![前方没有目标时的轨道炮连射](screenshots/14-railgun-cone.jpg) | ![过载](screenshots/16-overdrive-overload.jpg) |
 | 微型导弹连射、轨道炮连射、碳铀球和轨道炮球；数量、射速和血量都取自佣兵难度 BOSS 战的实测 | 穿过碳铀球会分裂的碳铀光束或强化实弹机炮（在机库里选择）、轨道打击、游戏里没有启用的核导弹、哨兵光束和高炮尾迹；第 4 阶段还能燃烧血量，让所有火力同时过载 |
 
 ## 安装

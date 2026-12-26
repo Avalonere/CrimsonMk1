@@ -10,6 +10,7 @@ local vec,sub,along,dot,len,unit,rot=X.vec,X.sub,X.along,X.dot,X.len,X.unit,X.ro
 local valid,alive,where=X.valid,X.alive,X.where
 local OD={}
 local COLD={R=6,G=9,B=16,A=1}           -- of a sentinel's beam that stops a missile
+local EMBER={R=2.5,G=0.7,B=0.1,A=1}       -- the circle around the EUBM's blast: close to the blast's own colour
 local RED={R=14,G=0,B=0.5,A=1}           -- every beam of an overload, and the stronger shock wave
 local W='/Game/ProjectWingman/Blueprints/Weapons/'
 X.path.nuke=W..'WeaponProjectiles/Missile/EUBM.EUBM_C'
@@ -51,9 +52,9 @@ end
 local function sentinelBeam(s,q,e,at)     -- at: a place, for a target that is gone at once
  local from=muzzle(s,q) local b=pulse(s,from,e and where(e) or at,0.25,0.3,0.4,0.12,{q,e}) b.RootComponent:K2_AttachToComponent(s.pawn.ThirdPersonModel,FName('None'),1,1,1,false) if at then b:ChangeBeamColor(COLD) elseif s.od.over then b:ChangeBeamColor(RED) end
 end
-local function ring(s,at,radius,width,life,fade,bursts,color)   -- a level circle of light; bursts: size of the explosions along it
+local function ring(s,at,radius,width,life,fade,bursts,color,plain)   -- a level circle of light; bursts: size of the explosions along it; plain: only the line, without the flare at the start of each beam
  local n=12 local function p(i) local a=2*math.pi*i/n return {X=at.X+radius*math.cos(a),Y=at.Y+radius*math.sin(a),Z=at.Z} end
- for i=1,n do local b=pulse(s,p(i),p(i+1),width,life,i==1 and 1 or 0,fade) if color then b:ChangeBeamColor(color) end if bursts then X.burst(p(i),bursts) end end
+ for i=1,n do local b=pulse(s,p(i),p(i+1),width,life,i==1 and 1 or 0,fade) if color then b:ChangeBeamColor(color) end if plain then local f=b.ChildActor.ChildActor if valid(f) then f:SetActorHiddenInGame(true) end end if bursts then X.burst(p(i),bursts) end end
 end
 
 ---------------------------------------------------------------- blasts and shock waves destroy the enemy missiles in them
@@ -73,7 +74,7 @@ local function nuke(s,a)                  -- a: the missile the player has just 
  s.count.nukes=s.count.nukes+1
 end
 local function blast(s,q)                 -- q: the place, as stored by fix()
- X.refresh(true) local at=X.place(q) local R=CFG.nuke_radius*100 local n=0 ring(s,at,R,25,2.5,1.8,8)
+ X.refresh(true) local at=X.place(q) local R=CFG.nuke_radius*100 local n=0 ring(s,at,R,8,1.6,1.3,nil,EMBER,true)
  local done={} for round=1,2 do        -- the second round is for hulls whose last turret the first one destroyed
   if round==2 then X.refresh(true) end
   for _,e in ipairs(s.list) do local d,k=X.off(e,at),e.u:GetAddress() if d<R and not done[k] and alive(e) and X.hurt(e,CFG.nuke_damage*(1-0.7*d/R)) then done[k]=true n=n+1 end end end
@@ -176,7 +177,7 @@ function OD.gun(s,a)                      -- a: the shell that the game has just
  for i=1,math.min(n-1,1+#BARRELS) do local m=i==1 and along(from,r,-2*side) or world(s,n%2==1 and i==n-1 and MIDDLE or BARRELS[i-1]) X.shell(m,unit(sub(at,m)),set) s.count.shells=s.count.shells+1 end
 end
 local function gunTick(s)                 -- an overload uses no ammunition
- local o=s.od if X.has('beam') or not X.has('gun') then return end
+ local o=s.od if X.has('beam') then return end
  if o.over then o.rounds=o.rounds or math.max(1,s.pawn.GunAmmo) s.pawn.GunAmmo=o.rounds else o.rounds=nil end
 end
 
