@@ -1,5 +1,5 @@
 CRIMSON MK.I - the boss version of the PW-Mk.I, and an Overdrive version
-Version 1.2.0, for Project Wingman 2.1.1A
+Version 1.2.1, for Project Wingman 2.1.1A
 
 Your PW-Mk.I gets the weapons, phases and health of the final boss, or a fan-made loadout that goes further. The mod is
 a UE4SS script. It changes no game files, and it leaves every other aircraft alone.
@@ -43,6 +43,10 @@ BOSS WEAPONS
   Railgun spheres  From phase 3. 9 spheres fly out and fire 5 aimed slugs each, 45 in all, with trails as above.
                    Three of five go to the selected target until it has enough, the others to the enemies around it.
                    Both sphere types share one 18.5 s reload in phase 3. In phase 4 each has its own.
+  Ships, airships  The game protects the hull as long as a turret stands, except from railgun slugs. For the RG, point the
+                   nose at the hull itself: the burst then strikes the hull, and one burst can destroy a cruiser or an
+                   air cruiser. With any other weapon destroy the turrets first, then the hull. Airships that bring up
+                   new turrets in stages, as in Frontline 59's last mission, keep that protection.
   ORB, slot 4      From phase 3 the fourth weapon slot fires the two sphere types in turn. Its number shows how many
                    are ready.
 
@@ -57,13 +61,13 @@ OVERDRIVE WEAPONS (all of them from take-off, the starred ones stronger in each 
                    It reaches 8 km. 60 strikes, 8 s reload.
   BML-U            The boss's stream with 24 stronger missiles and a 60 m fuse.
   RG               The boss's burst. Its slugs split at Cordium spheres too, see below, as far as they fly (7.6 km).
-  EUBM, slot 4     The game's unused nuclear missile. Select it and fire it like any missile; it flies to the target
-                   you selected, or without one to an enemy ahead, close ones first, and reaches about 8 km. If its
-                   target is destroyed on the way, it turns to the nearest enemy within 3 km of there. The blast
-                   hits every enemy within 1.5 km and destroys the enemy missiles there; a ring of light marks that
-                   distance. 4 missiles, 30 s reload. It cannot hurt you or your allies. The screen turns white and
-                   then orange with the flash and clears after about 10 s; the sound follows, later the farther away
-                   the blast is.
+  EUBM, slot 4     The game's unused nuclear missile. Select it and fire it like any missile; it flies to the target you
+                   selected, or without one to an enemy ahead, close ones first, and reaches about 8 km. If its target
+                   is destroyed on the way, it turns to the nearest enemy within 3 km of there. The blast hits every
+                   enemy within 1.5 km and destroys the enemy missiles there; a ring of light marks that distance. A
+                   ship goes down with its turrets in one blast. 4 missiles, 30 s reload. It cannot hurt you or your
+                   allies. The screen turns white and then orange with the flash and clears after about 10 s; the sound
+                   follows, later the farther away the blast is.
   Spheres          Both types, each with its own reload. The beam, the RG and the ORS split at an open Cordium
                    sphere that they pass through: short beams jump from it to the three nearest enemies around it, up
                    to 1.8 km away. The beam does so all the time it is in the sphere, each slug once.

@@ -84,37 +84,56 @@ end
 local function unlocked(phase) return S.od or CFG.unlock_all_weapons or S.phase>=phase end
 local function alive(e)
  if not valid(e.u) or not valid(e.a) then return false end
- local u=e.u if u.g_Targettable~=true or u.Immunity or u.PermaDisable or u.g_Team==S.pawn.g_Team then return false end
+ local u=e.u if u.g_Targettable~=true or u.PermaDisable or u.g_Team==S.pawn.g_Team then return false end   -- PermaDisable: the hull of a ship or airship as long as its turrets stand. Immunity is no such sign, it stays set on a ship's hull after that
  local h=e.a.g_Health return type(h)=='number' and h>0
+end
+local HULL={ShipUnit_C='CollisionMesh',AirShip_C='Collision'}
+local function hull(e)                   -- the collision mesh of a ship or airship, false for any other unit; e.size: how far it reaches from the unit's position at most; e.staged: an airship with stages
+ if e.hull==nil then e.hull=false local c=e.a:GetClass()
+  for _=1,6 do if not c:IsValid() then break end local k=c:GetFName():ToString() local n=HULL[k] e.staged=e.staged or k=='AirShip_MultiStage_C'   -- also for the classes made from these two, such as land ships
+   if n and valid(e.a[n]) then local o,b={},{} e.a:GetActorBounds(true,o,b,false) e.hull,e.size=e.a[n],len(b)+len(sub(o,vec(e.a:K2_GetActorLocation()))) break end c=c:GetSuperStruct() end end
+ return valid(e.hull) and e.hull
+end
+local function shielded(e)               -- a hull that the game protects because a turret still stands
+ return valid(e.u) and valid(e.a) and e.u.g_Targettable==true and e.u.PermaDisable and e.u.g_Team~=S.pawn.g_Team and hull(e) and e.a.CurrentlyImmune==true and e.a.g_Health>0
 end
 -- The game moves the origin of its coordinates every 10 s or so, by kilometres. A point that is kept for later is stored with fix() and read with place().
 local function origin() return vec(obj('/Script/Engine.Default__GameplayStatics'):GetWorldOriginLocation(S.pawn)) end
 local function rebase()                   -- the enemies' stored positions follow such a move
  local o=origin() local d=S.o and sub(S.o,o) S.o=o
- if d and dot(d,d)>0 then for _,e in ipairs(S.list) do e.p=along(e.p,d,1) if e.now then e.now=along(e.now,d,1) end end end
+ if d and dot(d,d)>0 then for _,L in ipairs{S.list,S.hulls} do for _,e in ipairs(L) do e.p=along(e.p,d,1) if e.now then e.now=along(e.now,d,1) end end end end
 end
 local function refresh(force)
  rebase() local now=S.now if now<S.nextScan and not force then return end S.nextScan=now+0.5
- local list,by,here={},{},vec(S.pawn:K2_GetActorLocation())
+ local list,hulls,by,here={},{},{},vec(S.pawn:K2_GetActorLocation())
  for _,u in ipairs(FindAllOf('GameUnit_C') or {}) do if valid(u) and u.g_Team~=0 and u.g_Team~=S.pawn.g_Team and valid(u.ParentActor) then
   local k=u:GetAddress() local e=S.by[k] or {} e.u,e.a=u,u.ParentActor
-  if alive(e) then
+  local shut=not alive(e) and shielded(e) if shut or alive(e) then
    local p=vec(e.a:K2_GetActorLocation()) e.d=len(sub(p,here))
    if e.d<LISTED or now<S.far then
     if not e.p then local s=u.OwnerForwardSpeed local f=vec(e.a:GetActorForwardVector()) local k2=(type(s)=='number' and s>0 and s<200000) and s or 0 e.v={X=f.X*k2,Y=f.Y*k2,Z=f.Z*k2} e.p,e.t=p,now end
-    list[#list+1]=e by[k]=e
+    if shut then hulls[#hulls+1]=e else list[#list+1]=e end by[k]=e
    end
   end
  end end
- table.sort(list,function(a,b) return a.d<b.d end) S.list,S.by=list,by
+ table.sort(list,function(a,b) return a.d<b.d end) S.list,S.hulls,S.by=list,hulls,by
 end
 local function track()                    -- the game moves units by script, so speed comes from position differences
- for _,e in ipairs(S.list) do if valid(e.a) then
+ for _,L in ipairs{S.list,S.hulls} do for _,e in ipairs(L) do if valid(e.a) then
   local p=vec(e.a:K2_GetActorLocation()) local dt=S.now-e.t
   if dt>0.09 then local v={X=(p.X-e.p.X)/dt,Y=(p.Y-e.p.Y)/dt,Z=(p.Z-e.p.Z)/dt} if len(v)<150000 then e.v=v end e.p,e.t=p,S.now end e.now=p
- end end
+ end end end
 end
 local function where(e) return e.now or e.p end
+local function off(e,p)                  -- from the point p to a unit: to the surface of a ship or airship, whose centre can be 170 m inside, otherwise to the centre
+ local d=len(sub(where(e),p)) local h=hull(e) if not h or d>e.size+100000 then return d end
+ local ok,q=pcall(function() return h:GetClosestPointOnCollision(p,{},FName('None')) end) return ok and q>=0 and math.min(d,q) or d
+end
+local function pass(e,p,d,l,near)        -- how close the line from p, l long in the direction d, comes to a unit. For a hull it goes along the line in steps that the distance to the surface allows, and stops at the first place nearer than `near`. Second result: how far along the line that is
+ local v=sub(where(e),p) local x=dot(v,d) local at=math.max(0,math.min(l,x)) local best=len(along(v,d,-at)) if not hull(e) or best>e.size+near then return best,at end
+ local t,stop=math.max(0,x-e.size-near),math.min(l,x+e.size+near) if t>stop then return best,at end
+ for _=1,60 do local q=off(e,along(p,d,t)) if q<best or q<near then best,at=q,t end if q<near or t>=stop then break end t=math.min(stop,t+math.max(q-near,near*0.5,200)) end return best,at
+end
 local function fix(p) return {p=p,o=origin()} end
 local function place(q) return along(q.p,sub(q.o,origin()),1) end
 local function current()                  -- the unit the player has selected
@@ -132,8 +151,11 @@ local function later(delay,f) S.jobs[#S.jobs+1]={t=S.now+delay,f=f} end
 
 ---------------------------------------------------------------- weapons
 local function scale() return S.od and CFG.overdrive.damage_scale or CFG.damage_scale end
+local function pierces(from,d)           -- a slug goes through the protection of a hull, as the stock railgun's does, unless it will meet an airship with stages: that would destroy it before its last stage. In the airship's frame, since both move
+ for _,e in ipairs(S.hulls) do if e.staged and shielded(e) then local v=sub(along({X=0,Y=0,Z=0},d,SLUG_SPEED),e.v) if pass(e,from,unit(v),len(v)*5,8000)<8000 then return false end end end return true
+end
 local function slug(from,d,damage)
- S.mine=true local ok,a=pcall(spawn,'slug',from,rot(d),1,function(p) p.g_Team=S.pawn.g_Team p.g_Owner=S.unit p.g_BaseDamage=damage or CFG.slug_damage*scale() end) S.mine=false assert(ok,a) return a
+ S.mine=true local ok,a=pcall(spawn,'slug',from,rot(d),1,function(p) p.g_Team=S.pawn.g_Team p.g_Owner=S.unit p.g_BaseDamage=damage or CFG.slug_damage*scale() p.PenetrateImmunity=pierces(from,d) end) S.mine=false assert(ok,a) return a
 end
 local function noTrace(a) if valid(a.RailgunStartRef) then a.RailgunStartRef:K2_DestroyActor() end end   -- without the red line that marks a slug's path on the radar for 20 s
 -- The game lets a slug's trail hurt only the player: 2 damage a second to whoever is on it, for 5.9 s. This does the same to enemies.
@@ -185,11 +207,19 @@ local function share(L,from,most)
  if most and best and not open and bs>=most then return end
  if best then S.shots[#S.shots+1]={e=best,t=S.now+len(sub(where(best),from))/SLUG_SPEED+0.2} end return best
 end
+-- Slugs go through the protection of a hull, as the stock railgun's do. So the burst takes the hull that the nose points at, within hull_aim degrees, and flies to the middle of it: the nearest part can be a wing tip a few metres thick.
+local function aimHull(o,f)
+ if CFG.hull_aim<=0 then return end refresh() local best,bd for _,e in ipairs(S.hulls) do if shielded(e) and not e.staged then
+  local d=len(sub(where(e),o)) local near=1000+d*math.tan(math.rad(CFG.hull_aim)) local gap,x=pass(e,o,f,SLUG_REACH,near) if gap<near and x>0 and (not bd or x<bd) then best,bd=e,x end end end
+ if not best then return end
+ local p,b,q={},{},{} best.a:GetActorBounds(true,p,b,false) p=vec(p) pcall(function() if best.hull:GetClosestPointOnCollision(p,q,FName('None'))>0 and q.X then p=vec(q) end end) return {e=best,at=p}
+end
 -- An enemy gets up to twice the slugs it should take, in case some miss. A slug that is left over, or has nobody in reach, joins a cone: the first slug of the burst flies along the nose, the others evenly around it.
 local function noseShot(i,turn)
  local o,f=vec(S.pawn:K2_GetActorLocation()),vec(S.pawn:GetActorForwardVector()) local from=below(along(o,f,1500)) local d
- local L,to={},{} for _,e in ipairs(inFront(20,25,nil,true)) do local v=sub(lead(from,where(e),e.v,SLUG_SPEED),from) local a=unit(v) if len(v)<SLUG_REACH and dot(a,f)>math.cos(math.rad(25)) then L[#L+1]=e to[e]=a end end
- local e=share(L,from,2) d=e and to[e]
+ local aim=aimHull(o,f) if aim then local v=sub(lead(from,aim.at,aim.e.v,SLUG_SPEED),from) if len(v)<SLUG_REACH and pierces(from,unit(v)) and share({aim.e},from,2) then d=unit(v) end end
+ if not d then local L,to={},{} for _,e in ipairs(inFront(20,25,nil,true)) do local v=sub(lead(from,where(e),e.v,SLUG_SPEED),from) local a=unit(v) if len(v)<SLUG_REACH and dot(a,f)>math.cos(math.rad(25)) then L[#L+1]=e to[e]=a end end
+  local e=share(L,from,2) d=e and to[e] end
  if not d and i>0 then local r=math.tan(math.rad(CFG.railgun_cone)) local q=turn+i*2*math.pi/(CFG.railgun_slugs-1) d=unit(along(along(f,vec(S.pawn:GetActorRightVector()),r*math.cos(q)),vec(S.pawn:GetActorUpVector()),r*math.sin(q))) end
  d=d or f local a=slug(from,d) trail(from,d) if S.od then S.od.splitSlug(S,a,from) end
 end
@@ -208,7 +238,7 @@ local MISSILE_REACH=450000                -- how far one flies
 local function assign(m,L)
  local due={} for _,o in ipairs(S.missiles) do if o~=m and o.e then due[o.e]=(due[o.e] or 0)+1 end end
  local best,bs for _,e in ipairs(L) do local s=(due[e] or 0)*missileDamage()*MISSILE_HITS/e.a.g_Health if s<1 then best=e break end if not bs or s<bs then best,bs=e,s end end
- m.e,m.rel=best,nil if best then m.a.t_Target=best.u m.a.t_TargetAvail=true end return best
+ m.e,m.rel,m.gap=best,nil,nil if best then m.a.t_Target=best.u m.a.t_TargetAvail=true end return best
 end
 local function reachable(L)               -- those a missile can catch before it burns out after 8 s; if there are none, all
  local o=vec(S.pawn:K2_GetActorLocation()) local R={} for _,e in ipairs(L) do if len(sub(along(where(e),e.v,8),o))<MISSILE_REACH then R[#R+1]=e end end return #R>0 and R or L
@@ -239,8 +269,8 @@ end
 local function fuse(dt) return (S.od and CFG.overdrive or CFG).missile_fuse*100+100000*math.max(0,math.min(0.06,dt)-0.035) end   -- dt: time since the missile's last step. At a low frame rate it steers in large steps and passes farther off, 40-50 m at 20 frames per second
 local function missileHit(e) if hurt(e,missileDamage()) then S.count.missileHits=S.count.missileHits+1 end end
 local function touched(m)                 -- a missile that is gone: has it run into somebody since the last tick?
- if not m.pos then return end refresh() local at=place(m.pos) local step=along({X=0,Y=0,Z=0},m.dir,m.speed*math.min(0.1,S.now-m.seen)) local best,bd=nil,fuse(S.now-m.seen)
- for _,e in ipairs(S.list) do if alive(e) then local v=sub(where(e),at) local q=dot(step,step) local k=q>0 and math.max(0,math.min(1,dot(v,step)/q)) or 0 local d=len(along(v,step,-k)) if d<bd then best,bd=e,d end end end
+ if not m.pos then return end refresh() local at=place(m.pos) local far,near=m.speed*math.min(0.1,S.now-m.seen),fuse(S.now-m.seen) local best,bd=nil,near
+ for _,e in ipairs(S.list) do if alive(e) then local d=pass(e,at,m.dir,far,near) if d<bd then best,bd=e,d end end end
  if best then missileHit(best) end
 end
 local function missileTick()
@@ -254,7 +284,8 @@ local function missileTick()
     local u=m.a.t_Target if not valid(u) or u:GetAddress()~=e.u:GetAddress() then m.a.t_Target=e.u m.a.t_TargetAvail=true end   -- the launcher sets its own target after the launch
     local rel=sub(vec(e.a:K2_GetActorLocation()),vec(m.a:K2_GetActorLocation())) local old=m.rel or rel local dt=m.rel and S.now-m.at or 0 m.rel,m.at=rel,S.now
     local step=sub(rel,old) local k=dot(step,step) k=k>0 and math.max(0,math.min(1,-dot(old,step)/k)) or 1   -- closest point since the last tick
-    if len(along(old,step,k))<fuse(dt) and (k<1 or len(rel)<1500) then table.remove(S.missiles,i) missileHit(e) m.a:ForceExplosion()
+    local gap=hull(e) and off(e,vec(m.a:K2_GetActorLocation())) local leaves=gap and m.gap and gap>m.gap and m.gap<fuse(dt) m.gap=gap or nil   -- it flies past a hull; one that strikes it is a case for touched()
+    if leaves or len(along(old,step,k))<fuse(dt) and (k<1 or len(rel)<1500) then table.remove(S.missiles,i) missileHit(e) m.a:ForceExplosion()
     elseif CFG.missile_turn>0 then steer(m,rel,step,dt,CFG.missile_turn) end
    end
   end
@@ -298,7 +329,7 @@ local function sphereSlug(a)
  table.sort(L,function(p,q) return p.d<q.d end) for i,x in ipairs(L) do L[i]=x.e end local c=current() for i,e in ipairs(L) do if e==c then table.remove(L,i) table.insert(L,S.count.sphereSlugs%5<3 and 1 or #L+1,e) break end end local best=share(L,from)
  local d=best and unit(sub(lead(from,where(best),best.v,SLUG_SPEED),from)) or randomDir()
  noTrace(a) a:K2_SetActorRotation(rot(d),true)
- later(0,function() if valid(a) then a.g_BaseDamage=CFG.slug_damage*scale() a.g_Team=S.pawn.g_Team a.g_Owner=S.unit end end)   -- a tick later: the sphere writes its own side (the enemy's) and damage after this call
+ later(0,function() if valid(a) then a.PenetrateImmunity=pierces(vec(a:K2_GetActorLocation()),d) a.g_BaseDamage=CFG.slug_damage*scale() a.g_Team=S.pawn.g_Team a.g_Owner=S.unit end end)   -- a tick later: the sphere writes its own side (the enemy's) and damage after this call
  S.count.sphereSlugs=S.count.sphereSlugs+1 trail(vec(a:K2_GetActorLocation()),d)
 end
 local function sphereRadius(q) return q.kind=='sphere' and S.now>=q.t and SPHERE_RADIUS*math.min(1,q.a.TempBallSize/q.a.BallSize) or 0 end   -- as far as it is seen to reach
@@ -316,7 +347,7 @@ local function sphereTick(dt)
   elseif S.now>s.t+SPHERE_LIFE then table.remove(S.spheres,i)
   else
    if S.now>=s.hit then s.hit=S.due(s.hit,0.25) local p=vec(s.a:K2_GetActorLocation()) local r=sphereRadius(s)
-    for _,e in ipairs(S.list) do if len(sub(where(e),p))<r and alive(e) and hurt(e,CFG.sphere_damage*scale()) then S.count.sphereHits=S.count.sphereHits+1 end end
+    for _,e in ipairs(S.list) do if alive(e) and off(e,p)<r and hurt(e,CFG.sphere_damage*scale()) then S.count.sphereHits=S.count.sphereHits+1 end end
    end
   end
  end
@@ -493,9 +524,9 @@ end
 ---------------------------------------------------------------- flight set-up and tear-down
 local function lineUp() rearm() look() livery() end   -- twice a second
 local OD=dofile((CRIMSON_DIR or dir)..'overdrive.lua'){cfg=CFG,path=PATH,slugSpeed=SLUG_SPEED,log=log,guard=guard,valid=valid,vec=vec,sub=sub,along=along,dot=dot,len=len,unit=unit,rot=rot,randomDir=randomDir,lead=lead,
- spawn=spawn,refresh=refresh,alive=alive,where=where,fix=fix,place=place,current=current,inFront=inFront,hurt=hurt,later=later,slug=slug,noTrace=noTrace,flash=flash,sound=sound,burst=burst,steer=steer,haste=haste,settle=settle,show=show,text=text,about=about,fields=F,fourthWeapon=fourthWeapon,oneLauncher=oneLauncher,launches=launches,takeAway=takeAway,sphereRadius=sphereRadius}
+ spawn=spawn,refresh=refresh,alive=alive,where=where,off=off,pass=pass,pierces=pierces,fix=fix,place=place,current=current,inFront=inFront,hurt=hurt,later=later,slug=slug,noTrace=noTrace,flash=flash,sound=sound,burst=burst,steer=steer,haste=haste,settle=settle,show=show,text=text,about=about,fields=F,fourthWeapon=fourthWeapon,oneLauncher=oneLauncher,launches=launches,takeAway=takeAway,sphereRadius=sphereRadius}
 local function setup(p,u,me)
- S={pawn=p,unit=u,key=p:GetAddress(),name=me,now=p:GetGameTimeSinceCreation(),nextScan=0,list={},by={},jobs={},shots={},taken={},tips={},lights={},flame={},spheres={},missiles={},armed={},trails={},trailAt=0,busy=0,far=0,guard=0,nextArm=0,flareAt=0,nextSphere='sphere',ready={sphere=0,railsphere=0},
+ S={pawn=p,unit=u,key=p:GetAddress(),name=me,now=p:GetGameTimeSinceCreation(),nextScan=0,list={},hulls={},by={},jobs={},shots={},taken={},tips={},lights={},flame={},spheres={},missiles={},armed={},trails={},trailAt=0,busy=0,far=0,guard=0,nextArm=0,flareAt=0,nextSphere='sphere',ready={sphere=0,railsphere=0},
   due=function(t,period) return (S.now-t<period and t or S.now)+period end,   -- when a repeated action is due again: counted from the last due time, so that its rate does not depend on the frame rate
   count={burst=0,sphere=0,railsphere=0,sphereHits=0,sphereSlugs=0,missileHits=0,retargets=0,trailHits=0}}
  if CRIMSON.mode=='overdrive' then OD.start(S) end beginPhase(1) log(CRIMSON.mode..' armed')
@@ -563,7 +594,7 @@ local function tick()
  guard('targets',uniqueTargets)
  guard('keys',flightKeys)
  if now>=S.nextArm then S.nextArm=now+0.5 guard('loadout',lineUp) end guard('sphere slot',sphereSlot)
- if now<S.busy then refresh() track() elseif #S.list>0 then S.list,S.by,S.nextScan={},{},0 end   -- the next weapon must scan at once
+ if now<S.busy then refresh() track() elseif #S.list+#S.hulls>0 then S.list,S.hulls,S.by,S.nextScan={},{},{},0 end   -- the next weapon must scan at once
  for i=#S.jobs,1,-1 do local j=S.jobs[i] if now>=j.t then table.remove(S.jobs,i) guard('weapon',j.f) end end
  guard('missiles',missileTick) guard('spheres',sphereTick,math.min(dt,0.2)) guard('trails',trailTick)
  if S.od then OD.tick(S,math.min(dt,0.2)) end

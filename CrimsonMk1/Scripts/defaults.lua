@@ -31,6 +31,7 @@ return {
  missile_count=15, missile_reload=5, missile_ammo=200,
  railgun_slugs=6,  railgun_reload=5.3, railgun_ammo=120,     -- the burst replaces the stock railgun from phase 2
  railgun_cone=8,                                  -- degrees around the nose at which slugs fan out that no enemy needs; 0 = straight ahead
+ hull_aim=1.5,                                    -- the burst strikes the hull of a ship or airship, through its protection, if the nose points at it within this many degrees; 0 = it always takes the turrets first
  sphere_count=7, rail_sphere_count=9,
  sphere_reload=18.5,                              -- shared by both sphere types in phase 3, separate in phase 4
  sound_volume=1,                                  -- the sounds of launching spheres and orbital strikes, and of Overdrive's beam when it can fire again; 0 = none

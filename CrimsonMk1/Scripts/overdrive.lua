@@ -69,7 +69,9 @@ local function nuke(s,a)                  -- a: the missile the player has just 
 end
 local function blast(s,q)                 -- q: the place, as stored by fix()
  X.refresh(true) local at=X.place(q) local R=CFG.nuke_radius*100 local n=0 ring(s,at,R,25,2.5,1.8,8)
- for _,e in ipairs(s.list) do local d=len(sub(where(e),at)) if d<R and alive(e) and X.hurt(e,CFG.nuke_damage*(1-0.7*d/R)) then n=n+1 end end
+ local done={} for round=1,2 do        -- the second round is for hulls whose last turret the first one destroyed
+  if round==2 then X.refresh(true) end
+  for _,e in ipairs(s.list) do local d,k=X.off(e,at),e.u:GetAddress() if d<R and not done[k] and alive(e) and X.hurt(e,CFG.nuke_damage*(1-0.7*d/R)) then done[k]=true n=n+1 end end end
  local m=clearMissiles(s,at,R) s.count.blasted=s.count.blasted+m
  s.count.nukeHits=s.count.nukeHits+n X.log(string.format('EUBM burst %.1f km away, %d units and %d missiles in the blast',len(sub(at,vec(s.pawn:K2_GetActorLocation())))/100000,n,m))
 end
@@ -135,7 +137,7 @@ local function strikeTick(s)              -- the slugs keep correcting on the wa
    if e then g.e,g.t=e,s.now+len(sub(where(e),p))/X.slugSpeed+0.5 s.busy,s.far=math.max(s.busy,g.t),math.max(s.far,g.t) s.count.strikeTurns=s.count.strikeTurns+1 end
   end
   if s.now>g.t or not valid(g.a) or not alive(g.e) then table.remove(s.od.slugs,i)
-  else local p=vec(g.a:K2_GetActorLocation()) local d=sub(where(g.e),p) if len(d)>15000 then g.a:K2_SetActorRotation(rot(unit(sub(X.lead(p,where(g.e),g.e.v,X.slugSpeed),p))),true) end end
+  else local p=vec(g.a:K2_GetActorLocation()) local d=sub(where(g.e),p) if len(d)>15000 then d=unit(sub(X.lead(p,where(g.e),g.e.v,X.slugSpeed),p)) g.a:K2_SetActorRotation(rot(d),true) g.a.PenetrateImmunity=X.pierces(p,d) end end
  end
 end
 local function standardMissile(s,m)        -- a launched STDM is taken away and its target gets the strike
@@ -170,7 +172,7 @@ local function beamEnd(s)                 -- with the damage that is still due
 end
 function beamHit(s,from,d,seconds)          -- the damage of a time of burning, to every enemy along the line
  local o=s.od local near,show=1500+1500*o.width,s.now>=o.spark if show then o.spark=s.now+0.3 end local lit,burning={},{}
- for _,e in ipairs(s.list) do if alive(e) then local v=sub(where(e),from) local k=dot(v,d) if k>0 and k<reach(s)*100 and len(sub(v,{X=d.X*k,Y=d.Y*k,Z=d.Z*k}))<near then
+ for _,e in ipairs(s.list) do if alive(e) then if X.pass(e,from,d,reach(s)*100,near)<near then
   burning[e]=true if #lit<2 then lit[#lit+1]={q={kind='enemy',a=e.a},at=where(e),r=0,n=0} end
   if X.hurt(e,now(s,'beam_damage')*seconds) then s.count.beamHits=s.count.beamHits+1 if show then X.burst(where(e),1) end end end end end
  if o.over and #lit>0 and s.now>=o.arc then o.arc=s.due(o.arc,CFG.split_reload) jump(s,lit,CFG.overload_arc,burning) end

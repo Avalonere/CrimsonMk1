@@ -131,3 +131,18 @@ Phase change: view 67.2, 77.0 at its widest, 67.2 again after 0.9 s; when the fl
 The game's own flares (stock module key), ready again after 7.0 s
 Orbital strike through an open sphere on its target 3 km ahead, 4 enemies held 1 km around it: target 125, around it 40 to each of three (8 for each of the 5 slugs)
 EUBM whose target, 5 km ahead, is destroyed 3 s after the launch, another enemy 2 km from it, 37 degrees off the nose by then: turns, comes within 139 m, 283 damage; without a turn by the script it flies straight on and passes at 2.2 km
+
+Hulls of ships and airships (1.2.1; local PC, 8-15 fps; hull held at 9000 health, turrets destroyed first; dev\lua\bareship, audit, shipkill)
+ flags after the last turret: ship Immunity true, PermaDisable false; airship both false. Stock gun on a cruiser: hull 25 stays 25 while a turret stands, then dead within 2.5 s
+ 1.2.0 on a cruiser's hull, Overdrive: beam, sentinels, RG, BML-U 0 each. 1.2.1: beam 240 (one charge), sentinels 48 in 6 s, RG 120, BML-U 360 (24 of 24), ORS 125, EUBM 287, Cordium spheres 156
+ 1.2.1 on an air cruiser, Overdrive: beam 240, RG 100, BML-U 300 (20 of 24, before the change to the hull's surface), ORS 125, EUBM 285, Cordium spheres 264
+ boss version, BML-U on an air cruiser from behind: centre distance 2 and 4 of 15, surface distance 15, 14 and 15 of 15, and one volley at 8 fps that had not arrived when its 10 s were over; from the side 15 before and after
+ whole ship with 3 turrets, 700 m ahead, beam and sentinels: 1.2.0 turrets gone after 0.9 s, hull untouched; 1.2.1 hull destroyed after 2.0 s
+ EUBM on a cruiser with 5 turrets: 6 units hit, hull destroyed
+ the final boss never sets either flag; in missions 8, 10, 14, 16, 17 and 19 no enemy has only one of them at the start
+ railgun slugs, nine at a protected hull whose turrets are 90 km away: RAILGUN_PLAYER_C (stock, PenetrateImmunity true) 360, with it set to false 0; RAILGUN_C (boss) 0, with it set to true 180 (dev\lua\pierce)
+ three Overdrive bursts at a whole ship 1 km ahead: PenetrateImmunity false, hull 0 and turrets 280; true, hull 340 and turrets 444 (rgshield)
+ one burst with the nose on the hull, turrets in place, true health (behead): cruiser broadside 1.5 km destroyed after 2.4 s, LCS-R from behind 3 and 4 km destroyed, air cruiser at 30 degrees 2 km and from behind 3.5 km destroyed; air cruiser exactly broadside 2 km, two bursts: 80 of 100. Without hull_aim and PenetrateImmunity: two bursts, cruiser's hull untouched
+ Frontline 59's last mission (MF_06), its own airships, two bursts: nose on an escort 2 km ahead with the staged one 9 km aside, escort's hull 100, staged 0; nose on the staged one, 0 (realstage). With its turrets destroyed the staged one stays protected until the mission starts the next stage (stagekill)
+ lines through an airship's hull, more than 5 degrees off its centre: the point beside the centre is within 30 m of the hull for 56 of 65, within 15 m for 47 of 67; the walk along the line finds all, with steps of at least half that distance too (beamscan)
+ railgun spheres at a ship's bare hull: 1360 with trails
