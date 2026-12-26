@@ -4,5 +4,5 @@ d=os.path.dirname(os.path.abspath(__file__)); t=open(d+'/README.txt',encoding='u
 shutil.copyfile(d+'/CrimsonMk1/Scripts/config.lua',d+'/CrimsonMk1/Scripts/defaults.lua')
 with zipfile.ZipFile(o,'w',zipfile.ZIP_DEFLATED) as z:
     for f in('main.lua','overdrive.lua','config.lua','defaults.lua'): z.write(f'{d}/CrimsonMk1/Scripts/{f}',f'CrimsonMk1/Scripts/{f}')
-    z.writestr('CrimsonMk1/enabled.txt',''); z.write(d+'/README.txt','CrimsonMk1/README.txt'); z.write(d+'/README_CN.txt','CrimsonMk1/README_CN.txt')
+    z.write(d+'/CrimsonMk1/enabled.txt','CrimsonMk1/enabled.txt'); z.write(d+'/README.txt','README.txt'); z.write(d+'/README_CN.txt','README_CN.txt')
     print(o,z.namelist())

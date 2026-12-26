@@ -1,18 +1,26 @@
 CRIMSON MK.I - the final boss's PW-Mk.I, and an Overdrive version
-Version 1.3.1, for Project Wingman 2.1.1A
+Version 1.3.2, for Project Wingman 2.1.1A
 
-Your PW-Mk.I gets the weapons, phases and health of the final boss, or a fan-made loadout that goes further. The mod is
-a UE4SS script. It changes no game files, and it leaves every other aircraft alone.
+Your PW-Mk.I gets the weapons, phases and health of the final boss, or a fan-made loadout that goes further. The mod
+is a UE4SS script. It changes no game files, and it leaves every other aircraft alone.
 
 REQUIRES
   UE4SS 4.0.0 or newer (https://github.com/UE4SS-RE/RE-UE4SS/releases)
 
 INSTALL
   1. Install UE4SS in  ProjectWingman\Binaries\Win64
-  2. Copy the CrimsonMk1 folder into  ProjectWingman\Binaries\Win64\ue4ss\Mods
+  2. Copy the whole CrimsonMk1 folder into  ProjectWingman\Binaries\Win64\ue4ss\Mods  and leave it as it is:
+       ue4ss\Mods\CrimsonMk1\enabled.txt      UE4SS starts the mod because this file is there
+       ue4ss\Mods\CrimsonMk1\Scripts\         four .lua files
   3. In the hangar choose the PW-Mk.I. It is there from the first mission, in the campaign and in Frontline 59.
-  To update, replace the folder. You can keep your own config.lua: settings it lacks take their default values.
+  To update, replace the folder. Your old config.lua still works: settings it lacks take their default values. It also
+  keeps the old version's numbers, so it is better to make your changes again in the new file.
   To uninstall, delete the CrimsonMk1 folder.
+  If nothing happens, look at  ProjectWingman\Binaries\Win64\ue4ss\UE4SS.log  after a start of the game:
+    no such file                       UE4SS is not running: dwmapi.dll and the ue4ss folder from its zip have to be
+                                       directly beside ProjectWingman-Win64-Shipping.exe
+    no line "[CrimsonMk1] loaded"      the CrimsonMk1 folder is in the wrong place, one folder too deep or incomplete
+  The Nexus page ends with a step-by-step guide: https://www.nexusmods.com/projectwingman/mods/938
 
 THE AIRCRAFT IN THE HANGAR
   You need not finish the campaign or buy the aircraft. It is only lent: it cannot be sold, and when you leave the
@@ -36,84 +44,92 @@ CHOOSE A VERSION
   the same, and you always have both flares and AoA limiter (see N below).
 
 CRIMSON WEAPONS
-  BML-U            From phase 1. A stream of 15 micro-missiles that explode when they pass within 30 m of a target.
+  BML-U            From phase 1. A stream of 15 micro-missiles, 30 from phase 2, as the boss then fires from a second
+                   launcher. They explode when they pass within 30 m of a target.
                    The selected target gets as many as it takes to destroy it, the next enemies ahead get the rest.
-                   Missiles whose target is gone turn to another one. They fly about 4.5 km. 5 s reload, 200 shots.
-  RG               From phase 2. A warning flash, then a burst of 6 railgun slugs that lead your target. 5.3 s reload,
-                   120 shots. Point the nose within 25 degrees of the target; slugs reach 7.6 km. An enemy gets up to
-                   twice the slugs it should take to destroy it, the next ones ahead get the rest; a distant fighter,
-                   which dodges most slugs, gets the whole burst. Slugs left over, or with nobody in reach, fan out
-                   around the nose in a cone. In phase 1 it is the stock railgun.
-                   Each slug leaves a trail that hurts enemies who fly into it for 6 s, as the boss's trails hurt you.
-  Cordium spheres  From phase 3. 7 spheres fly to the enemies ahead, open after 4 s and burn everything inside for 10 s;
-                   they shrink during the last 4 s.
-                   Enemies close together share a sphere; the spare ones open around them.
-  Railgun spheres  From phase 3. 9 spheres fly out and fire 5 aimed slugs each, 45 in all, with trails as above.
-                   Three of five go to the selected target until it has enough, the others to the enemies around it.
-                   Both sphere types share one 18.5 s reload in phase 3. In phase 4 each has its own.
+                   Missiles whose target is gone turn to another one. They lock on up to 4.5 km away and fly for 8 s,
+                   5 km at 30 frames per second and 6 km at 60. 5 s reload, 50 shots in phase 1 and 200 from phase 2.
+  RG               From phase 2. After a second of charging, a burst of 6 railgun slugs that lead your target. 5.3 s
+                   reload, 120 shots. Point the nose within 25 degrees of the target, up to 8 km away. An enemy gets
+                   up to twice the slugs it should take to destroy it, the next ones ahead get the rest; a distant
+                   fighter, which dodges most slugs, gets the whole burst. Slugs left over, or with nobody in reach,
+                   fan out around the nose in a cone. In phase 1 it is the stock railgun. Each slug leaves a trail
+                   that hurts enemies who fly into it for 6 s, as the boss's trails hurt you.
+  Flares           30 at a time, as the boss drops them: a line straight behind you and one to each side.
+  Cordium spheres  From phase 3. 7 spheres fly to the enemies ahead, open after 4 s and burn every enemy inside for
+                   10 s; they shrink during the last 4 s. Enemies close together share a sphere; the spare ones open
+                   around them.
+  Railgun spheres  From phase 3. 9 spheres fly out and, after 5 to 7 s, fire 5 slugs each, 45 in all, with trails as
+                   above. As with the boss's, two of five fly in random directions and three are aimed: two of those
+                   at the selected target until it has enough, the third at the enemies around it. Both sphere types
+                   share one 18.5 s reload in phase 3. In phase 4 each has its own.
   Ships, airships  The game protects the hull as long as a turret stands, except from railgun slugs. For the RG, point
                    the nose at the hull itself: the burst then strikes the hull, whatever you have selected, and one
-                   burst can destroy a cruiser or an air cruiser. The other weapons of this version have to destroy
-                   the turrets first, then the hull. Airships that bring up new turrets in stages, as in Frontline
-                   59's last mission, keep that protection.
+                   burst can destroy a cruiser or an air cruiser. Slugs of the railgun spheres go through as well. All
+                   other weapons have to destroy the turrets first, then the hull. Airships that bring up new turrets
+                   in stages, as in Frontline 59's last mission, keep that protection.
   ORB, slot 4      From phase 3 the fourth weapon slot fires the two sphere types in turn. Its number shows how many
-                   are ready.
+                   salvos are ready: at most 1 in phase 3 and 2 in phase 4.
 
 OVERDRIVE WEAPONS (all of them from take-off, the starred ones stronger in each phase)
-  Gun *            With the flares or the AoA limiter chosen. The game's own shells fly twice as fast and without drop,
-                   and lead an enemy within 3 degrees of the nose and 3 km. Each shot is 2 shells, 3 in phase 2 and 4
-                   from phase 3 on, 5 shots a second.
+  Gun *            With the flares or the AoA limiter chosen. The game's own shells fly twice as fast and without
+                   drop, and lead an enemy within 3 degrees of the nose and 3 km. Each shot is 2 shells, 3 in phase 2
+                   and 4 from phase 3 on, 5 shots a second.
   Cordium beam *   With that module, in place of the gun. It reaches 4 km and bends up to 5 degrees to a target. It
-                   burns for 4 s and recharges in 8 s; the gun's ammunition number shows the charge. Over the last 20 it
-                   gets narrower. When it is empty, wait until BEAM in the line below the health bar has gone from 0 to
-                   20 and press again; a short, high sound tells you when.
-                   By phase 4 it is three times as wide, burns for 8 s and recharges in 4 s.
+                   burns for 4 s and recharges in 8 s; the gun's ammunition number shows the charge. Over the last 20
+                   it gets narrower. When it is empty, wait until BEAM in the line below the health bar has gone from
+                   0 to 20 and press again; a short, high sound tells you when. By phase 4 it is three times as wide,
+                   burns for 8 s and recharges in 4 s.
   ORS              Replaces the STDM. Five heavy slugs fall on the target from 3 km above it. Those that it does not
                    need go to other enemies within 1.5 km of it.
                    It reaches 8 km. 60 strikes, 8 s reload. Its slugs go through the protection of a hull too: one
                    strike on a turret can destroy a whole cruiser or air cruiser.
-  BML-U            The boss's stream with 24 stronger missiles and a 60 m fuse.
-  RG               The boss's burst. Its slugs split at Cordium spheres too, see below, as far as they fly (7.6 km).
-  EUBM, slot 4     The game's unused nuclear missile. Select it and fire it like any missile; it flies to the target you
-                   selected, or without one to an enemy ahead, close ones first, and reaches about 8 km. If its target
-                   is destroyed on the way, it turns to the nearest enemy within 3 km of there. The blast hits every
-                   enemy within 1.5 km and destroys the enemy missiles there; a thin circle marks that distance
-                   for a moment. A ship goes down with its turrets in one blast.
-                   4 missiles, 30 s reload. It cannot hurt you or your allies. The screen turns white and then orange
-                   with the flash and clears after about 10 s; the sound follows, later the farther away the blast is.
-  Spheres          Both types, each with its own reload. The beam and every railgun slug split at an open Cordium
-                   sphere that they pass through: short beams jump from it to the three nearest enemies around it, up
-                   to 1.8 km away. The beam does so all the time it is in the sphere, a slug of the RG or the ORS once,
-                   and those of the railgun spheres up to three times a second. So launch both types together (G and
-                   B): the Cordium spheres open just before the railgun spheres fire through them.
+  BML-U            The boss's full stream of 30 missiles from the start, with 2.6 times Crimson's damage and a
+                   60 m fuse. 200 shots.
+  RG               The boss's burst with 1.75 times Crimson's damage: one slug destroys a fighter, all six on one
+                   target do more than an ORS strike. They split at Cordium spheres too, see below, however far away.
+  EUBM, slot 4     The game's unused nuclear missile. Select it and fire it like any missile; it flies to the target
+                   you selected, or without one to an enemy ahead, close ones first, and reaches about 8 km. If its
+                   target is destroyed on the way, it turns to the nearest enemy within 3 km of there. The blast hits
+                   every enemy within 1.5 km and destroys the enemy missiles there; a thin circle marks that distance
+                   for a moment. A ship goes down with its turrets in one blast. 4 missiles, 30 s reload. It cannot
+                   hurt you or your allies. The screen turns white and then orange with the flash and clears after
+                   about 10 s; the sound follows, later the farther away the blast is.
+  Spheres          Both types, each with its own reload, and both ready at every phase change. The Cordium spheres
+                   burn every 0.25 s instead of 0.35, and all five slugs of a railgun sphere are aimed. The beam and
+                   every railgun slug split at an open Cordium sphere that they pass through: short beams jump from it
+                   to the three nearest enemies around it, up to 1.8 km away. The beam does so all the time it is in
+                   the sphere, a slug of the RG or the ORS once, and those of the railgun spheres every 0.3 s at each
+                   sphere. So launch both types together (G and B): the Cordium spheres open just before the railgun
+                   spheres fire through them.
   Sentinels *      With the Cordium beam chosen. Beams from the two fin tips that hit enemies within 2 km and shoot
                    down missiles aimed at you.
                    They take the nearest enemy; one behind you counts as half as far away. A beam that stops a
                    missile is blue-white.
                    Each fires every 2 s and stops a missile every 5 s. In phase 4 the wing tips add two more, and
                    each of the four fires every 1.2 s and stops a missile every 2 s.
-  OVERLOAD         Phase 4 only: hold K for half a second to burn your last health bar, 30 a second, for everything the
-                   aircraft has. All weapons and the flares are ready at once and reload three times as fast. The beam
-                   turns red, needs no charge, reaches 6 km, does twice the damage and jumps from the enemies it burns
-                   to others within 1 km of them; at a Cordium sphere it splits to six enemies instead of three. Each
-                   sentinel fires every 0.4 s, up to 3 km. Every 1.5 s two slugs fall from orbit on your target, or on
-                   the enemy nearest to your nose. A shock wave marks the start and the end.
-                   Everything you destroy in phase 4, overload or not, gives health back: 25 for a fighter, 10 for a
-                   vehicle, 15 for a turret, more for heavy targets. In a crowd the overload keeps itself going.
-                   It stops at half of the health bar, or when you press K again after at least 3 s, and the next one
-                   is ready 10 s later. It needs 62% of the bar to start. Without a kill a full bar lasts 12.5 s. The
-                   gun's ammunition number shows how much health is left for it.
-                   Without the beam, the gun does twice the damage, uses no ammunition and goes through the protection
-                   of hulls.
+  OVERLOAD         Phase 4 only: hold K for half a second to burn your last health bar, 30 a second, for everything
+                   the aircraft has. All weapons and the flares are ready at once and reload three times as fast. The
+                   beam turns red, needs no charge, reaches 6 km, does twice the damage and jumps from the enemies it
+                   burns to others within 1 km of them; at a Cordium sphere it splits to six enemies instead of three.
+                   Each sentinel fires every 0.4 s, up to 3 km. Every 1.5 s two slugs fall from orbit on your target,
+                   or on the enemy nearest to your nose. A shock wave marks the start and the end. Everything you
+                   destroy in phase 4, overload or not, gives health back: 25 for a fighter, 10 for a vehicle, 15 for
+                   a turret, more for heavy targets. In a crowd the overload keeps itself going. It stops at half of
+                   the health bar, or when you press K again after at least 3 s, and the next one is ready 10 s later.
+                   It needs 62% of the bar to start. Without a kill a full bar lasts 12.5 s. With the beam, the gun's
+                   ammunition number shows how much health is left for it. Without the beam, the gun does twice the
+                   damage, uses no ammunition and goes through the protection of hulls.
+  Flares           The boss's 30, as in Crimson. They come with a phase change too.
   Flak trail *     From phase 2 your flares, on either key, also leave 6 to 10 flak bursts behind the tail. They hurt
                    pursuers and stop missiles that fly into them.
-  Shock wave       Every phase change destroys the enemy missiles within 1.5 km, does 30 damage to enemies within 600 m
-                   and refills the beam.
-  Early change     Hold K with more than half of the health bar left, and the phase change also makes every weapon, both
-                   sphere types and the flares ready at once. Its shock wave does 60 damage, enough for a fighter, up to
-                   1 km away. So you can fire everything, hold K and fire everything again. A charging sound and a red
-                   shock wave, with explosions where its damage ends, tell you that you got it. With less health left,
-                   K only starts the next phase and the wave is purple.
+  Shock wave       Every phase change destroys the enemy missiles within 1.5 km, does 30 damage to enemies within 600
+                   m and refills the beam.
+  Early change     Hold K with more than half of the health bar left, and the phase change also makes every weapon,
+                   both sphere types and the flares ready at once. Its shock wave does 60 damage, enough for a
+                   fighter, up to 1 km away. So you can fire everything, hold K and fire everything again. A charging
+                   sound and a red shock wave, with explosions where its damage ends, tell you that you got it. With
+                   less health left, K only starts the next phase and the wave is purple.
 
 KEYS (all but 4 can be changed in config.lua)
   G                Cordium spheres
@@ -123,33 +139,39 @@ KEYS (all but 4 can be changed in config.lua)
                    that weapon stays, and ORB and EUBM are missing. G and B still fire the spheres.
   N / mouse thumb  The module you did not equip: flares every 7 s, or the AoA limiter while held.
                    The normal module key keeps working the one you equipped, so you have both.
-  K, held 1 s      Give up the current health bar and start the next phase. In Overdrive see Early change above, and in
-                   its phase 4 OVERLOAD
+  K, held 1 s      Give up the current health bar and start the next phase. In Overdrive see Early change above, and
+                   in its phase 4 OVERLOAD
   F6, F7           Choose the version (see above)
 
 PHASES AND HEALTH (both versions)
-  You have four full health bars, as the boss does on Mercenary. Emptying a bar, or holding K, starts the next phase with
-  a full bar and 4 s without damage. Emptying the fourth bar destroys the aircraft. So does the ground in any phase.
-  Each bar holds 750 health, the boss's value on Mercenary (250 on Easy, 400 on Normal, 500 on Hard). The stock
-  aircraft has 100.
+  You have four full health bars, as the boss does on Mercenary. Emptying a bar, or holding K, starts the next phase
+  with a full bar and 6 s without damage, 10 s in phase 4, as long as the boss is safe. Emptying the fourth bar
+  destroys the aircraft. So does the ground in any phase.
+  In Crimson, use K: phase 1 has the stock railgun and half the missiles, and in an ordinary mission enemy fire may
+  never empty the first bar. For everything from take-off, set unlock_all_weapons=true or fly Overdrive.
+  Each bar holds 750 health, the boss's value on Mercenary. On Easy, Normal and Hard he has 250, 400 and 500, and less
+  in phase 4. The stock aircraft has 100.
   The aircraft shows its phase: from phase 2 lights on the fin tips, redder in each phase. With sentinels the fin tips
-  glow white in phase 1 already, because they fire from there. The afterburner burns gold, then orange, red and crimson,
-  and grows to twice its length. From phase 2 a glow lights the tail and the cockpit, amber at first and crimson in the
-  end. In phase 4 the aircraft trails smoke. A phase change comes with a burst of vapour, and the view widens for a
-  moment.
+  glow white in phase 1 already, because they fire from there. The afterburner burns gold, then orange, red and
+  crimson, and grows to twice its length. From phase 2 a glow lights the tail and the cockpit, amber at first and
+  crimson in the end. In phase 4 the aircraft trails smoke. A phase change comes with an explosion on the airframe and
+  a burst of vapour, and the view widens for a moment. Phase 4 begins with three explosions and the boss's own sound.
   The aircraft wears the boss's dark red livery in place of the standard one. Another livery that you choose in the
   hangar stays.
 
 HUD
   PHASE 1 to 4     Above the health bar: white, amber, orange, crimson. OVERLOAD during an overload.
-  Line below it    What your extra keys do, with the key in brackets as set in config.lua (names longer than two
-                   characters are left out), and OK or the seconds until it is ready.
-                   [K] PHASE 2: hold K for the next phase. In Overdrive's phase 4, [K] OVERLOAD says that you can
-                   start one, OVERLOAD and a number that you can in so many seconds. BEAM takes this place while the
-                   empty beam charges.
+  Line below it    What your extra keys do, with the key in brackets as set in config.lua (key names longer
+                   than two characters are left out), and OK or the seconds until it is ready.
                    [G] C-ORB: Cordium spheres. [B] R-ORB: railgun spheres. In Crimson both appear from phase 3 on,
                    and a > marks the type that slot 4 fires next.
                    [N] FLR for flares, or [N] AOA for the limiter, AOA ON while you hold it.
+                   [K] PHASE 2: hold K for the next phase. In Overdrive's phase 4, [K] OVERLOAD says that you can
+                   start one, OVERLOAD and a number that you can in so many seconds, [K] END that you can end it.
+                   Two things take the place of [K] for a while: SAFE and the seconds without damage that are left
+                   after a phase change, and BEAM while the empty beam charges. K works all the same.
+  F6 / F7 notice   In flight the module's label shows NEXT: CRMSN (Crimson), OVDRV (Overdrive) or STOCK for 4 s, the
+                   version of your next flight.
 
 SETTINGS
   CrimsonMk1\Scripts\config.lua holds the keys, health, damage, reload times, ammunition and counts. Restart the game
@@ -157,11 +179,13 @@ SETTINGS
     start_mode='overdrive'     the version the game starts with: 'boss' (Crimson), 'overdrive' or 'stock'
     damage_scale=1             the boss's exact damage for its four weapons; the default 2 suits a player who has to
                                clear whole missions. Overdrive has a damage_scale of its own
-    unlock_all_weapons=true    every boss weapon from phase 1
+    unlock_all_weapons=true    every boss weapon from phase 1, with 30 missiles per shot
     unlock_aircraft=false      the PW-Mk.I only after the campaign, at its price, also in Conquest, and not in
                                Frontline 59
-    sound_volume=0             no sounds for launching spheres and strikes, as in the boss fight, nor for the ready beam
-    phase_look=false           no lights and glow, the stock afterburner, no vapour and no wider view at a phase change
+    sound_volume=0             no sounds for launching spheres and strikes, as in the boss fight, for phase changes and
+                               for the ready beam
+    phase_look=false           no lights and glow, the stock afterburner, no explosions, vapour and wider view at a
+                               phase change
     phase_kick=0               the view does not widen at a phase change
     boss_livery=false          the standard livery stays
     overdrive={...}            all values of the Overdrive weapons; {a,b,c,d} holds the values for phases 1 to 4
@@ -181,11 +205,16 @@ SETTINGS
     overload                   holding K in phase 4. Off: K does nothing there
 
 HOW CRIMSON DIFFERS FROM THE BOSS
-  You keep the stock aircraft's STDM, which the boss does not fire.
-  Damage is doubled by default, and the micro-missiles have a proximity fuse, turn towards a target a little
-  better, and share out their targets.
-  No allied aircraft are called in, and the blast that opens the boss's fourth phase is left out.
-  The smoke of phase 4 leaves the tail instead of the wing, so that it does not cover your view.
+  You keep the stock aircraft's STDM, which the boss does not have, and its gun: 10 damage per shell, 5 a second. The
+  boss's is the gun of every AI fighter: 2 per shell, about 18 a second.
+  Damage is doubled by default, and Cordium spheres burn every 0.35 s instead of 0.75 s, because enemies fly through
+  them while he uses his to close off the sky around you.
+  He fights one opponent, you fight dozens. So your micro-missiles, slugs and spheres are shared out among the
+  enemies. Slugs are aimed ahead of the target; his fly at the place where it is. The micro-missiles turn better and
+  explode within 30 m of a target, his within a few metres. In phase 4 each sphere type has a reload of its own. The
+  boss goes on firing them in turn. Your ammunition is limited, and the RG charges without the flash that announces
+  the boss's burst. The blast that opens the boss's fourth phase is left out. The smoke of phase 4 leaves the tail
+  instead of the wing, so that it does not cover your view.
 
 TESTED
   Single-player campaign missions, the start of Frontline 59's first mission and of a first Conquest mission,

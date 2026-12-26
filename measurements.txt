@@ -34,13 +34,13 @@ Beam, phase 1, enemy held 1 km ahead, test PC, allies 60 km away. Damage dealt /
 
 Railgun trail, C_M10, test PC. Stock game: distance from the slug's path, health lost.
  player put there 1.2 s after the slug: 5 m 2.0 a second; 15, 30, 60 m nothing
- player there from the start: 9 and 12 m 8.5 from the slug, then 2.0 a second beginning about 1 s later
+ player there from the start: 9 and 12 m 8.5 at once, then 2.0 a second. With a slug of 0 damage: 2.0 at once, then 2.0 a second. So 8.5 = slug 10 and trail 3, times 0.65
  AI fighter there from the start: 5 to 25 m 10 from the slug, 30 m nothing; on the trail afterwards nothing
 Mod, Crimson version, one trail (4 per hit), slugs 20 each:
  starts 28 or 40 m beside and crosses at 150 m/s as the slug passes: 1 trail hit
- starts 18 m beside, slug hits, crosses at once: 0; crosses 2 s later: 1
  stays 60 m beside: 0; half circle of 200 m radius round the back of the trail's start: 0
- stays on the line: trail hits from 1 s after the slug
+ in the way of the slug: 26 at once (slug 20, trail 6), then 6 a second
+ burst fired 20 degrees down from 879 m above the ground: trails end at 2656 and 3512 m, those of the other slugs reach 8.8-9.0 km
 
 EUBM, C_M10, 9.6 km away, recorded from the running game: flash and orange screen at 0 s (full after 0.3 s), other sounds muted by the game from 0 to about 1 s, boom at 4.8 s, orange fades from 6.8 s and is gone at 10.3 s
 Aircraft lost with an EUBM in flight, 15 s later: left to the game: orange screen on, jammer on. Mod: no missile, no explosion
@@ -67,18 +67,26 @@ Hits on one freely flying AI fighter, C_M20, test PC in slow motion (fps = frame
  Crimson version's missiles, 1.5 km ahead, per volley of 15: 14 15 15 at 47 fps; 7 0 5 5 at 34 fps
  Overdrive's missiles, 1.5 km ahead, per volley of 24: 24 14 19 24 at 61 fps
  railgun slugs, per burst of 6, 36-45 fps: 0.6 km 6 6 6 6; 1.2 km 6 6 0 6 0; 2 km 0 3 0 0; 4 km 2 1 0 0
-Flight of a micro-missile: 259 m/s at the launch, 494 after 3 s, 902 after 8 s, when it ends 4460 m from its start
+Flight of a micro-missile, 8 s: 3333 m at 13 fps, 4460 at about 20, 5265 at 37, 6462 at 72. Real top speed 1111 m/s; the game's own number went on to 1423
+Crimson version's missiles with the weave, one freely flying fighter 1.5 km ahead: 15 15 of 15 at 50 fps
+Enemy flares against them: 81 flares out, 15 of 15 missiles keep their lock
+Railgun spheres left alone fire 5.0-6.8 s after the launch, having moved 1.5-5.1 km; slugs 1 and 2 of each 26-149 degrees off the player, 3 to 5 2-20 degrees
+Phase 1, BML-U of 15 fired whenever ready for 20 s at 10 fighters held 1.2-1.5 km ahead (35 health), 29-36 fps: reload 5 s 4 shots, 5 destroyed, damage 185; 7 s 3 shots, 4 destroyed, damage 155
+Guns, 36-58 fps: AI fighter (the boss has the same) 17.8-18.5 shells a second of 2 damage, player 4.7-5 of 10. Both speed 3636 and mesh GunProjectile, the player's at scale 6
+Stock BML-U: 40 s reload, 32 shots, one shot 44 missiles of 15 within about 10 s
+One Cordium salvo at 8 freely flying fighters (35 health, damage 4), destroyed / hits: every 0.25 s 8 / 72; 0.35 s 8 / 72 and 7 / 70; 0.5 s 5 / 61 and 3 / 55; 0.75 s 3 / 53 and 3 / 41
 
 One shot at a group, destroyed. "Before": missiles shared out for 50% hits, Overdrive's volley 15; a burst stays on its target until that is destroyed; sphere slugs on the enemy's side
  Crimson version's missiles, 7 fighters at 1.5 km: before 1, now 1 1 1 and a second one damaged, 9-13 hits (15 missiles are worth 2.1 fighters)
  Overdrive's missiles, 7 fighters at 1.5 km: before 3, now 7
+ Overdrive's missiles, 8 fighters in a loose group 1 km ahead, two shots each: 24 of 15 damage 8 and 8 destroyed (19, 18 hits), 30 of 13 damage 8 and 8 (21, 21 hits)
  railgun burst, 8 ground units (10 health) held at 2 km: before 1, now 6
  railgun spheres, 8 ground units held at 2.5 km: before 0, now 8; fighters: before 0 of 3, now 4 of 7
 
 Railgun burst with nobody ahead, C_M20, test PC, each slug's angle to the nose and its place around it
  Crimson version: 0; 8.0 at 13, 85, 157, 229, 301 degrees. Overdrive: 0; 8.0 at 43, 115, 187, 259, 331. With 8 ground units held at 2 km it destroys 6
  Aimed and fanned out slugs of one burst: 1 vehicle (10 health) at 2 km 2 + 4, 3 vehicles at 2 km 6 + 0, all three destroyed; 1 vehicle at 8.5 km 0 + 6; 1 fighter (35 health) kept 0.6 km ahead 4 + 2 and 5 + 1, destroyed; 1 and 2 fighters at 2.5 km 6 + 0
- A slug stops 7.7-7.8 km from its start, after 5 s
+ A slug with the class's own life of 5 s stops 7.7-7.8 km from its start
 
 Orbital strike on one freely flying AI fighter, Overdrive, C_M20, 39-43 fps, slugs that hit per strike of 5: 3 km 5 5 5; 7.5 km 5 5 5
 
@@ -117,6 +125,7 @@ Orbital strike on groups at 3 km, everybody else 90 km away, destroyed: 3 fighte
 EUBM blast, missiles held around it: enemy at 500 m and 1400 m destroyed, enemy at 2000 m and own at 500 m fly on; without the clearing all four fly on
 Railgun spheres at 2.5 km, a selected enemy with 9000 health among others with 35, slugs meant for it of 45: 27 among 3 and among 9 others; without a share of its own 26 and 1
 EUBM fired at an enemy off to the side, its distance from the nose's line: 9 m after 1.2 s, 41 m after 1.7 s, 157 m after 3.3 s
+Railgun burst at a sphere 8.8 km ahead: the middle slug splits there after 7.6 s (3 hits of 8); the other five fan out, as the aim reaches 8 km
 Railgun burst fired straight ahead with an open Cordium sphere 800 m behind the aircraft: no split beams; from inside a sphere 6
 Beam through one of two open spheres 1.2 km apart, 2 enemies in the other one, 2 in neither: 0 0 in the other, 88 88 free in 3 s
 Micro-missile volleys at a fighter in a 20 degrees a second turn, 2 volleys: 30 of 30 at 20 and at 26 frames a second; with the plain 30 m fuse 7 of 30 at 20 and 27 of 30 at 27
@@ -178,3 +187,19 @@ Gun (1.3.0; local PC, 13 fps; shells, shellfly, shellmod, gunfire)
  overload's gun on airships that cross at 194 m/s in MF_06 (stagegun), 120 shells each: a protected escort at 2 km loses 890 hull, the one with stages none at 5 and 9 km
 
 Conquest (local PC): from the hangar over the map into the first territory's mission, Crimson and Overdrive arm, phases, livery and HUD as in the campaign
+
+First press after a reload was ended early, C_M20, test PC (missiles or launches it gives)
+ BML-U: with the inventory row and WeaponFired only 0, with the pod's w_Loaded as well 30; after the last shot of phase 1, in phase 2, 30
+ EUBM: with the row only 0, with Reload() 1; missiles hanging on the aircraft afterwards 1. STDM: 2 presses, 2 launches, 2 hanging afterwards. ORS and RG launch in either case
+EUBM made to explode 0.2 s after its launch, before the script's loop has seen it (loop slowed to 1.5 s), a fighter 600 m away: unknown missile ignored 0 damage from the blast, jammer stays; counted as the player's 252 damage, no jammer
+Overdrive's gun with 0 rounds at the start of an overload, trigger held 3 s: 44 shells in phase 4, 0 rounds again afterwards
+
+Overdrive, trigger held 6-12.5 s on fighters held 1.2 km ahead, 17-21 fps, damage a second (dev\lua\sustain)
+ gun: phase 1 82, phase 4 161; three targets 80 m beside each other 153, all on the first
+ beam of 60 a second with sentinels: phase 4 66 (sentinels 27 of it), three targets 77; beam of 80: phase 4 79. One charge in phase 1: 320
+Overdrive's railgun burst: slugs of 35 at one fighter 0.6 km ahead 246, 36 of it from trails; at six fighters (35 health) held 1 km ahead destroyed 3, with slugs of 20 destroyed 2
+ EUBM whose missile has exploded before the reload is ended: with Reload() only for a missile in flight 0 launches, for every pylon that has fired 1 (dev\lua\pylonk); after a second shot before the first reload has run out, 1 missile hangs on the aircraft
+Stock flare key pressed in every frame of an overload, 10 s: 5 drops, 3 of them unseen by the script while it set only ModuleReady, 0 with its own copy of the flag set too (dev\lua\flarehold)
+ EUBM pressed and the reload ended 0 or 0.4 s later, while the missile still falls: with Reload() at once 0 of 1 launched, with Reload() after the launch 1, and the next press launches too (dev\lua\launchk). Last EUBM spent: no missile hangs on the pylon and a press launches nothing
+BML-U, Overdrive, selected fighter held 40 m behind the aircraft: with the fuse armed at once 29 of 30 explode from 0.11 s on, beside the aircraft; with 0.3 s of delay for a target behind, 19 hits from 0.42 s on, after turning round (dev\lua\tailshot)
+BML-U on a ship's bare hull 800 m ahead: 1.3.1 13 and 14 of 24 hit, 30 missiles 17 and 18

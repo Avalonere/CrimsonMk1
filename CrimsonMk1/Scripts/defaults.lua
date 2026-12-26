@@ -1,5 +1,5 @@
 -- Crimson Mk.I settings. Edit, save, restart the game.
--- 修改并保存后要重启游戏。各项设置的中文说明见 README_CN.txt 的【设置】。
+-- 修改并保存后要重启游戏。主要设置和各个开关的中文说明见 README_CN.txt 的【设置】。
 -- Key names are Unreal's: letters A-Z, One Two Three, F1, ThumbMouseButton, ThumbMouseButton2, MiddleMouseButton, Gamepad_DPad_Down ...
 -- Each action takes a list of keys; {} switches the action off.
 return {
@@ -16,30 +16,33 @@ return {
  -- The boss has four health bars; losing one starts the next phase and unlocks more weapons.
  -- 750 is the boss's own value on Mercenary difficulty.
  phase_health={750,750,750,750},
- unlock_all_weapons=false,                        -- true: every weapon works from phase 1
+ unlock_all_weapons=false,                        -- true: every weapon works from phase 1, with the last phase's missile count
  phase_look=true,                                 -- lights, glow and the engine flame show the phase
  phase_kick=10,                                   -- degrees by which the view widens for a moment at a phase change; 0 = none
  boss_livery=true,                                -- the boss's dark red livery in place of the standard one; another livery chosen in the hangar stays
- guard_time=4,                                    -- seconds without damage after a phase change
+ guard_time={0,6,6,10},                           -- seconds without damage at the start of phases 1 to 4; in the last three as long as the boss cannot be fought. A single number applies to all four
 
- -- Damage per hit = the boss's own value on Mercenary x damage_scale. 1 is the exact boss. It applies to the four boss weapons, not to the gun and the STDM.
+ -- Damage per hit = the boss's own value on Mercenary x damage_scale; 1 is his exact damage. It applies to the four boss weapons, not to the gun and the STDM.
  damage_scale=2,
  missile_damage=2.5, slug_damage=10, sphere_damage=2,
- trail_damage=2,                                  -- per second, to an enemy on the trail of a railgun slug; 0 = none
+ trail_damage=3,                                  -- per second, to an enemy on the trail of a railgun slug; 0 = none
  missile_fuse=30,                                 -- metres from the target at which a micro-missile explodes
  missile_turn=20,                                 -- degrees per second a micro-missile turns towards its target from 1 s after the launch, in place of the game's own guidance; 0 = leave it to the game
 
- missile_count=15, missile_reload=5, missile_ammo=200,
+ missile_count={15,30,30,30},                     -- per shot, by phase: the boss has a second launcher from phase 2 on; a single number applies to all phases
+ missile_reload=5, missile_ammo={50,200},         -- the boss pauses 4 to 9 s. Shots in phase 1, and the new stock that comes with the second launcher in phase 2; a single number is one stock for all phases
  railgun_slugs=6,  railgun_reload=5.3, railgun_ammo=120,     -- the burst replaces the stock railgun from phase 2
  railgun_cone=8,                                  -- degrees around the nose at which slugs fan out that no enemy needs; 0 = straight ahead
  hull_aim=1.5,                                    -- the burst strikes the hull of a ship or airship, through its protection, if the nose points at it within this many degrees, whatever is selected; 0 = the hull gets no preference
  sphere_count=7, rail_sphere_count=9,
+ sphere_interval=0.35,                            -- seconds between two hits of a Cordium sphere on the same enemy; the boss's 0.75
  sphere_reload=18.5,                              -- shared by both sphere types in phase 3, separate in phase 4
- sound_volume=1,                                  -- the sounds of launching spheres and orbital strikes, and of Overdrive's beam when it can fire again; 0 = none
+ sound_volume=1,                                  -- the sounds of launching spheres and orbital strikes, of phase changes, and of Overdrive's beam when it can fire again; 0 = none
  flare_reload=7,                                  -- for flares on the second-module key; as long as the game's own
 
  -- Overdrive only. The damage_scale above does not apply to Overdrive. Distances are metres, times are seconds.
- -- {a,b,c,d} = the value in phases 1 to 4; a single number there applies to all phases.
+ -- {a,b,c,d} = the value in phases 1 to 4; a single number in its place applies to all phases. missile_count and beam_damage take either form,
+ -- the other values written as one number take only one.
  overdrive={
   -- The parts that Overdrive adds: false switches one off. The values further below set how strong each part is.
   -- Overdrive 新增功能的开关：改成 false 就关闭。下面的数值决定每项功能的强度。
@@ -60,17 +63,19 @@ return {
   overload=true,         -- the next-phase key in the last phase: burn health for everything at once
                          -- 过载：第 4 阶段按换阶段键，燃烧血量，让所有火力全开
 
-  damage_scale=2,                                                -- for what it shares with the Crimson version: railgun burst, trails and both sphere types
+  damage_scale=2,                                                -- for what it shares with the Crimson version: trails and both sphere types
+  slug_damage=35,                                                -- of each of the burst's six slugs: one is enough for a fighter
   nuke_count=4, nuke_reload=30, nuke_damage=300, nuke_radius=1500, nuke_range=8000, nuke_flight=16,
   nuke_haze=6, nuke_fade=4,                                      -- how long the blast colours the screen, and fades out
   strike_slugs=5, strike_damage=25, strike_height=3000,          -- the orbital strike that replaces the STDM
   strike_range=8000,                                             -- lock-on range
   strike_spread=1500,                                            -- slugs that the target does not need go to enemies this near to it; 0 = all to the target
   strike_ammo=60, strike_reload=8,                               -- strikes, and seconds until the next one is ready
-  missile_count=24, missile_damage=15, missile_fuse=60,          -- BML-U missiles per shot, damage of each, fuse
+  missile_count=30, missile_damage=13, missile_fuse=60,                                   -- BML-U missiles per shot, damage of each, fuse
+  sphere_interval=0.25,                                          -- seconds between two hits of a Cordium sphere on the same enemy
   gun_damage=10, gun_speed=2000, gun_barrels={2,3,4,4},          -- of each shell; metres per second; shells per shot. The game fires 5 shots a second
   gun_assist=3, gun_range=3000,                                  -- the gun leads a target within this many degrees of the nose and this near
-  beam_damage=60, beam_range=4000, beam_width={1,1.5,2,3},       -- damage per second
+  beam_damage=80, beam_range=4000, beam_width={1,1.5,2,3},       -- damage per second
   beam_assist=5, beam_hold=0.5,                                  -- degrees within which the beam bends to a target, and by which another one must be nearer to the nose before it lets go
   beam_seconds={4,5,6,8}, beam_recharge={8,7,6,4},                               -- full charge lasts / returns in
   -- Overload: in the last phase, holding the next-phase key for 0.5 s burns the health bar for the values below; pressing it again ends that.
@@ -80,7 +85,7 @@ return {
   kill_health=0.1,                                               -- in the last phase: health for every point of score that a unit you destroy is worth. Fighter 250 points, turret 150, vehicle 100; 0 = none
   overload_haste=3,                                              -- every weapon and the flares are ready at once and reload this many times as fast
   overload_arc=1000,                                             -- the beam jumps on to enemies this near to the one it burns; 0 = it does not
-  overload_sentinel_range=3000, overload_sentinel_reload=0.4,    -- for enemies and missiles
+  overload_sentinel_range=3000, overload_sentinel_reload=0.4,    -- range for enemies; reload for enemies and missiles
   overload_strike=1.5, overload_strike_slugs=2,                  -- slugs from orbit fall by themselves this often; 0 = never
   split_range=1800, split_damage=8, split_targets=3, split_reload=0.3,   -- a beam, or a slug of the RG, the ORS or a railgun sphere, through an open Cordium sphere jumps to this many enemies around it; a beam, and the slugs of the railgun spheres, every split_reload seconds
   sentinel_count={2,2,2,4},                                      -- beams: 2 from the fin tips, 4 with the wing tips
