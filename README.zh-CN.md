@@ -6,6 +6,8 @@
 
 **下载：** [Nexus Mods](https://www.nexusmods.com/projectwingman/mods/938) 或 [GitHub Releases](https://github.com/Avalonere/CrimsonMk1/releases)
 
+**演示视频：** [Bilibili](https://www.bilibili.com/video/BV16yS8ztE5r/)
+
 ![四个阶段](screenshots/01-four-phases.jpg)
 
 | Crimson | Overdrive |
