@@ -86,6 +86,7 @@ return {
   overload_reload=10,                                            -- seconds from its end until the next one
   kill_health=0.1,                                               -- in the last phase: health for every point of score that a unit you destroy is worth. Fighter 250 points, turret 150, vehicle 100; 0 = none
   overload_haste=3,                                              -- every weapon and the flares are ready at once and reload this many times as fast
+  overload_turn=1.25, overload_thrust=2.5,                       -- turn rate and acceleration of the aircraft times this; 1 = as usual
   overload_arc=1000,                                             -- the beam jumps on to enemies this near to the first two that it burns; 0 = it does not
   overload_sentinel_range=3000, overload_sentinel_reload=0.4,    -- range for enemies; reload for enemies and missiles
   overload_strike=1.5, overload_strike_slugs=2,                  -- slugs from orbit fall by themselves this often, within strike_range; 0 = never

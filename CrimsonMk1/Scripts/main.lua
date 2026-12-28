@@ -5,6 +5,8 @@ local dir=debug.getinfo(1,'S').source:match('^@?(.*[/\\])') or ''
 local CFG=dofile((CRIMSON_DIR or dir)..'config.lua')
 do -- a config.lua from an earlier version lacks the newer settings: take those from defaults.lua, the packaged copy of config.lua
  local D=dofile((CRIMSON_DIR or dir)..'defaults.lua') CFG.overdrive=CFG.overdrive or {} for _,q in ipairs{{CFG,D},{CFG.overdrive,D.overdrive}} do for k,v in pairs(q[2]) do local x=q[1][k] if x==nil or type(x)=='table' and next(x)==nil and not k:find('_keys$') then q[1][k]=v end end end   -- {} means no keys, but nothing for any other setting
+ for _,q in ipairs{{CFG,D},{CFG.overdrive,D.overdrive}} do for k,v in pairs(q[2]) do local x,t=q[1][k],type(v) if (t=='number' or t=='table') and k~='overdrive' and not k:find('_keys$') then   -- a setting made of numbers: false counts as 0, anything else that is no number as if it were missing
+  if x==false then q[1][k]=0 elseif type(x)~='number' and not (type(x)=='table' and (t=='table' or k=='missile_count')) then q[1][k]=v end end end end
  for k,v in pairs(D) do if k:find('_keys$') then local x=CFG[k] if type(x)~='table' then x=type(x)=='string' and {x} or x==false and {} or v end for _,n in ipairs(x) do if type(n)~='string' then x=v break end end CFG[k]=x end end   -- 'K' without braces, or false for none; a number is no key's name
  if type(CFG.phase_health)=='number' then local h=CFG.phase_health CFG.phase_health={h,h,h,h} end for i=1,#CFG.phase_health do CFG.phase_health[i]=math.max(1,CFG.phase_health[i] or D.phase_health[i] or 1) end   -- a bar of 0 has no percentage to show
 end
@@ -52,7 +54,7 @@ local SPHERE_ARM=4                        -- seconds a sphere travels before it 
 local RAIL_ARM=5                        -- the same for a railgun sphere, which then fires within two seconds
 local SPHERE_LIFE=10.5                    -- seconds until the game removes a burst sphere; it shrinks during the last four
 local RANGE=900000                        -- the BML-U's stock lock-on range
-local LISTED=math.max(RANGE*1.3,(math.max(CFG.overdrive.beam_range,CFG.overdrive.overload_range)+100)*100)   -- enemies farther away than this are left out while no weapon needs them
+local LISTED do local o=CFG.overdrive LISTED=math.max(RANGE*1.3,(math.max(o.beam_range,o.overload_range,o.sentinel_range,o.overload_sentinel_range,o.strike_range)+100)*100) end   -- enemies farther away than this are left out while no weapon needs them
 
 ---------------------------------------------------------------- maths
 local function vec(v) return {X=v.X,Y=v.Y,Z=v.Z} end
@@ -253,7 +255,7 @@ local function middle(e)                 -- where to aim at a unit: a hull is hi
 end
 -- The burst takes the hull that the nose points at, within hull_aim degrees, whether its turrets still stand or not.
 local function aimHull(o,f)
- if CFG.hull_aim<=0 then return end refresh() local best,bd for _,L in ipairs{S.hulls,S.list} do for _,e in ipairs(L) do if hull(e) and strikable(e) then
+ if CFG.hull_aim<=0 then return end refresh() local best,bd for _,L in ipairs{S.hulls,S.list} do for _,e in ipairs(L) do if strikable(e) and hull(e) then
   local d=len(sub(where(e),o)) local near=1000+d*math.tan(math.rad(CFG.hull_aim)) local gap,x=pass(e,o,f,SLUG_REACH,near) if gap<near and x>0 and (not bd or x<bd) then best,bd=e,x end end end end
  return best and {e=best,at=middle(best)}
 end

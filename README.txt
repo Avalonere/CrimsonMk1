@@ -1,5 +1,5 @@
 CRIMSON MK.I - the final boss's PW-Mk.I, and an Overdrive version
-Version 1.4.1, for Project Wingman 2.1.1A
+Version 1.4.2, for Project Wingman 2.1.1A
 
 Your PW-Mk.I gets the weapons, phases and health of the final boss, or a fan-made loadout that goes further. The mod
 is a UE4SS script. It changes no game files, and it leaves every other aircraft alone.
@@ -110,21 +110,21 @@ OVERDRIVE WEAPONS (all of them from take-off; the starred ones grow stronger wit
                    just before the railgun spheres fire through them.
   Sentinels *      With the Cordium beam chosen. Beams from the two fin tips that hit enemies within 2 km and shoot
                    down missiles aimed at you.
-                   They take the nearest enemy; one behind you counts as half as far away. A beam that stops a
-                   missile is blue-white.
+                   They take the nearest enemy; one behind you counts as half as far away. Their beams are
+                   white with violet edges, those that stop a missile blue-white.
                    Each fires every 2 s and stops a missile every 5 s. In phase 4 the wing tips add two more, and
                    each of the four fires every 1.2 s and stops a missile every 2 s.
-  OVERLOAD         Phase 4 only: hold K for half a second to burn your last health bar, 30 a second, for everything
-                   the aircraft has. All weapons and the flares are ready at once and reload three times as fast. The
-                   beam turns white-hot, needs no charge, reaches 6 km, hits up to about 80 m from its line, does twice
-                   the damage and jumps from the enemies it burns to others within 1 km of them; at a Cordium sphere it
-                   splits to six enemies instead of three.
-                   Each sentinel fires every 0.4 s, up to 3 km. Every 1.5 s two slugs fall from orbit on your target,
-                   or on an enemy ahead, up to 8 km away. A shock wave marks the start and the end. Everything you
-                   destroy in phase 4, overload or not, gives health back: 25 for a fighter, 10 for a vehicle, 15 for
-                   a turret, more for heavy targets. In a crowd the overload keeps itself going. It stops at half of
-                   the health bar, or when you press K again after at least 3 s, and the next one is ready 10 s later.
-                   It needs 62% of the bar to start. Without a kill a full bar lasts 12.5 s. With the beam, the gun's
+  OVERLOAD         Phase 4 only: hold K for half a second to burn your last health bar, 30 a second, for everything the
+                   aircraft has. All weapons and the flares are ready at once and reload three times as fast. The aircraft
+                   turns a fifth faster and speeds up more than twice as fast. The beam turns white-hot, needs no
+                   charge, reaches 6 km, hits up to about 80 m from its line, does twice the damage and jumps from the
+                   enemies it burns to others within 1 km of them; at a Cordium sphere it splits to six enemies instead of
+                   three. Each sentinel fires every 0.4 s, up to 3 km. Every 1.5 s two slugs fall from orbit on your
+                   target, or on an enemy ahead, up to 8 km away. A shock wave marks the start and the end. Everything you
+                   destroy in phase 4, overload or not, gives health back: 25 for a fighter, 10 for a vehicle, 15 for a
+                   turret, more for heavy targets. In a crowd the overload keeps itself going. It stops at half of the
+                   health bar, or when you press K again after at least 3 s, and the next one is ready 10 s later. It
+                   needs 62% of the bar to start. Without a kill a full bar lasts 12.5 s. With the beam, the gun's
                    ammunition number shows how much health is left for it. Without the beam, the gun does twice the
                    damage, uses no ammunition and goes through the protection of hulls.
   Flares           The boss's 30, as in Crimson. They come with a phase change too.

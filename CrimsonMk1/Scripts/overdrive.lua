@@ -10,10 +10,10 @@ local vec,sub,along,dot,len,unit,rot=X.vec,X.sub,X.along,X.dot,X.len,X.unit,X.ro
 local valid,alive,where=X.valid,X.alive,X.where
 local OD={}
 local COLD={R=6,G=9,B=16,A=1}           -- of a sentinel's beam that stops a missile
-local VIOLET={R=3,G=0,B=4,A=1}          -- of its other beams: the game's purple, dimmer, because they start beside the camera and would outshine the main beam
+local VIOLET={R=4,G=0.8,B=7,A=1}        -- of its other beams: a white core with violet edges
 local EMBER={R=2.5,G=0.7,B=0.1,A=1}       -- the circle around the EUBM's blast: close to the blast's own colour
-local HOT={R=20,G=1,B=1,A=1}             -- the beam in an overload: white-hot with red edges
-local BURN={{R=10,G=6.5,B=0.6,A=1},{R=8,G=1.2,B=0,A=1},{R=5,G=0.35,B=0,A=1},{R=4,G=0,B=0,A=1}}   -- the beam by phase: gold, orange, red-orange, deep red. On the screen a very bright red turns yellow, one with blue in it pink.
+local HOT={R=30,G=1,B=3,A=1}             -- the beam in an overload: white-hot with crimson edges
+local BURN={{R=10,G=5,B=0.2,A=1},{R=6,G=0.55,B=0,A=1},{R=6,G=0,B=0,A=1},{R=10,G=0,B=0.4,A=1}}   -- the beam by phase, as the engine flame: gold, orange, red-orange, crimson. The screen shifts bright colours: green turns red to amber, pure red looks orange, and only a little blue makes it crimson
 local WAVE,STRONG={R=5,G=0.7,B=0,A=1},{R=5,G=0.05,B=0.05,A=1}   -- the shock wave: orange, the stronger one crimson. Brighter ones turn white and pink
 local W='/Game/ProjectWingman/Blueprints/Weapons/'
 X.path.nuke=W..'WeaponProjectiles/Missile/EUBM.EUBM_C'
@@ -62,7 +62,7 @@ local function pulseTick(s)               -- a sentinel's beam stays on its muzz
 end
 local function attach(s,b,aimed) b.RootComponent:K2_AttachToComponent(s.pawn.ThirdPersonModel,FName('None'),1,1,1,false) b.RootComponent:SetAbsolute(false,aimed,false) end   -- aimed: at a target. The place follows the aircraft between two updates of the script, the direction must not
 local function sentinelBeam(s,q,e,at)     -- at: a place, for a target that is gone at once
- local from=muzzle(s,q) local b=pulse(s,from,e and where(e) or at,at and 0.12 or 0.08,0.3,0.4,0.12,{q,e}) attach(s,b,true) tint(b,at and COLD or VIOLET,0)   -- without the glow, which would stand on the fin tip as a bead
+ local from,c=muzzle(s,q),eye(s) local w=(at and 0.14 or 0.1)*(c and len(sub(c,vec(s.pawn.ThirdPersonModel:K2_GetComponentLocation())))<1500 and 0.6 or 1) local b=pulse(s,from,e and where(e) or at,w,0.3,0.4,0.12,{q,e}) attach(s,b,true) tint(b,at and COLD or VIOLET,0)   -- w: narrower in the views from inside, where it passes close by. Without the glow, which would stand on the fin tip as a bead
 end
 local function ring(s,at,up,radius,width,grow,life,fade,color,volume)   -- a level circle of light that grows to its radius within `grow` seconds. at: a fixed place, nil: it moves with the aircraft; up: its height above that
  local c=at and X.place(at) or vec(s.pawn:K2_GetActorLocation())
@@ -91,7 +91,7 @@ local function blast(s,q)                 -- q: the place, as stored by fix()
  X.refresh(true) local at=X.place(q) local R=CFG.nuke_radius*100 local n=0 ring(s,q,0,R,8,0.3,1.6,1.3,EMBER,1)
  local done={} for round=1,2 do        -- the second round is for hulls whose last turret the first one destroyed
   if round==2 then X.refresh(true) end
-  for _,e in ipairs(s.list) do local d,k=X.off(e,at,R),e.u:GetAddress() if d<R and not done[k] and alive(e) and X.hurt(e,CFG.nuke_damage*(1-0.7*d/R)) then done[k]=true n=n+1 end end end
+  for _,e in ipairs(s.list) do if alive(e) then local d,k=X.off(e,at,R),e.u:GetAddress() if d<R and not done[k] and X.hurt(e,CFG.nuke_damage*(1-0.7*d/R)) then done[k]=true n=n+1 end end end end
  local m=clearMissiles(s,at,R) s.count.blasted=s.count.blasted+m
  s.count.nukeHits=s.count.nukeHits+n X.log(string.format('EUBM burst %.1f km away, %d units and %d missiles in the blast',len(sub(at,vec(s.pawn:K2_GetActorLocation())))/100000,n,m))
 end
@@ -241,7 +241,7 @@ local function railTick(s)                -- a slug: once per sphere, as it flie
   end
  end
 end
-local function drawn(width) return 0.34+0.1*width end   -- how wide the beam looks from outside: 0.44 in phase 1, 0.64 in phase 4, 0.79 in an overload. It is drawn from inside the nose, which hides the flat end of its strip; from the cockpit, so close to it, it would fill the view and is drawn narrower
+local function drawn(width) return 0.36+0.16*width end   -- how wide the beam looks from outside: 0.52 in phase 1, 0.84 in phase 4, 1.08 in an overload; at 1.3 it would show on both sides of the nose. It is drawn from inside the nose, which hides the flat end of its strip; from the cockpit, so close to it, it would fill the view and is drawn narrower
 local function beamTick(s,dt)
  if not X.has('beam') then return end local o=s.od
  if s.now-o.trigger<0.25 and (o.over or not o.empty and o.charge>0) then
@@ -317,10 +317,14 @@ end
 ---------------------------------------------------------------- overload: in the last phase the next-phase key burns the last health bar for everything the aircraft has
 local LEAST=3                             -- seconds that an overload lasts at least, and needs health for
 local function enough(s) return s.hp>floorOf(s) and s.hp>=floorOf(s)+LEAST*CFG.overload_cost end
+local function agile(s,on)                 -- an overload's faster turns and stronger engine. The game takes the turn rate from CurrentTurnSpeed, which is three times OriginalTurnSpeed while the AoA limiter is in action and climbs back to that after it
+ local o,p=s.od,s.pawn if (o.stock~=nil)==on then return end local q=o.stock or {p.OriginalTurnSpeed,p.l_Acceleration} o.stock=on and q or nil
+ local turn=q[1]*(on and math.max(0.1,CFG.overload_turn) or 1) p.CurrentTurnSpeed=p.CurrentTurnSpeed*turn/p.OriginalTurnSpeed p.OriginalTurnSpeed=turn p.l_Acceleration=q[2]*(on and CFG.overload_thrust or 1)
+end
 local function overload(s,on)
  local o=s.od if on==(o.over or false) or on and not (o.offer and enough(s)) or not on and s.hp>floorOf(s) and s.now-o.since<LEAST then return end
- beamEnd(s) o.over=on X.haste(on and math.max(1,CFG.overload_haste) or 1,on) o.shock=true
- if on then o.since,o.rain=s.now,s.now X.show() X.sound('boom',1,0.6) X.sound('charge',1,0.6) else o.canEnd=false o.again=s.now+CFG.overload_reload X.sound('boom',1,1.2) end
+ beamEnd(s) o.over=on if on then o.since,o.rain=s.now,s.now end X.guard('agility',agile,s,on) X.haste(on and math.max(1,CFG.overload_haste) or 1,on) o.shock=true
+ if on then X.show() X.sound('boom',1,0.6) X.sound('charge',1,0.6) else o.canEnd=false o.again=s.now+CFG.overload_reload X.sound('boom',1,1.2) end
  X.log(on and 'overload' or string.format('overload over after %.1f s',s.now-o.since))
 end
 local function killTick(s)                -- in the last phase the units you destroy give health, by the game's own count and score
@@ -374,7 +378,7 @@ function OD.endBlasts(s)
  if CFG.eubm and s.fourth and valid(s.pawn) then s.pawn.WeaponArray4:ForEach(function(_,x) local w=x:get() if valid(w) and w.WeaponFired and valid(w.MissileRef) then w.MissileRef:K2_DestroyActor() end end) end   -- one that still falls: it is listed when its engine starts
  s.od.haze,s.od.flying={},{}
 end
-function OD.stop(s) beamOff(s,true) for _,p in ipairs(s.od.pulses) do if valid(p.b) then p.b:K2_DestroyActor() end end s.od.pulses={} if s.od.over and valid(s.pawn) then X.haste(1) end end
+function OD.stop(s) beamOff(s,true) for _,p in ipairs(s.od.pulses) do if valid(p.b) then p.b:K2_DestroyActor() end end s.od.pulses={} if s.od.over and valid(s.pawn) then agile(s,false) X.haste(1) end end
 function OD.report(s) local c=s.count return string.format(', EUBM %d (%d hits, %d missiles), strikes %d, shells %d, beam hits %d, sentinels %d shots, %d missiles stopped, %d by shock waves, flak hits %d, split beam hits %d, overload %.0f s, %.0f health for kills',c.nukes,c.nukeHits,c.blasted,c.strikes,c.shells,c.beamHits,c.sentinel,c.intercepts,c.shocked,c.flakHits,c.splitHits,c.overload,c.healed) end
 return OD
 end
