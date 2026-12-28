@@ -36,7 +36,7 @@ Railgun trail, C_M10, test PC. Stock game: distance from the slug's path, health
  player put there 1.2 s after the slug: 5 m 2.0 a second; 15, 30, 60 m nothing
  player there from the start: 9 and 12 m 8.5 at once, then 2.0 a second. With a slug of 0 damage: 2.0 at once, then 2.0 a second. So 8.5 = slug 10 and trail 3, times 0.65
  AI fighter there from the start: 5 to 25 m 10 from the slug, 30 m nothing; on the trail afterwards nothing
-Mod, Crimson version, one trail (4 per hit), slugs 20 each:
+Mod, Crimson version, one trail (6 per hit), slugs 20 each:
  starts 28 or 40 m beside and crosses at 150 m/s as the slug passes: 1 trail hit
  stays 60 m beside: 0; half circle of 200 m radius round the back of the trail's start: 0
  in the way of the slug: 26 at once (slug 20, trail 6), then 6 a second

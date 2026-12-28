@@ -5,6 +5,7 @@ local dir=debug.getinfo(1,'S').source:match('^@?(.*[/\\])') or ''
 local CFG=dofile((CRIMSON_DIR or dir)..'config.lua')
 do -- a config.lua from an earlier version lacks the newer settings: take those from defaults.lua, the packaged copy of config.lua
  local D=dofile((CRIMSON_DIR or dir)..'defaults.lua') CFG.overdrive=CFG.overdrive or {} for _,q in ipairs{{CFG,D},{CFG.overdrive,D.overdrive}} do for k,v in pairs(q[2]) do local x=q[1][k] if x==nil or type(x)=='table' and next(x)==nil and not k:find('_keys$') then q[1][k]=v end end end   -- {} means no keys, but nothing for any other setting
+ for k,v in pairs(D) do if k:find('_keys$') then local x=CFG[k] if type(x)~='table' then x=type(x)=='string' and {x} or x==false and {} or v end for _,n in ipairs(x) do if type(n)~='string' then x=v break end end CFG[k]=x end end   -- 'K' without braces, or false for none; a number is no key's name
  if type(CFG.phase_health)=='number' then local h=CFG.phase_health CFG.phase_health={h,h,h,h} end for i=1,#CFG.phase_health do CFG.phase_health[i]=math.max(1,CFG.phase_health[i] or D.phase_health[i] or 1) end   -- a bar of 0 has no percentage to show
 end
 
@@ -234,12 +235,12 @@ local function slugDamage() return S.od and CFG.overdrive.slug_damage or CFG.slu
 local function flies(e) return e.a:GetClass():GetFName():ToString():find('Air',1,true)~=nil end
 -- The selected target, when it is first in L and takes several slugs, gets them before anybody else. Otherwise the next slug goes where it adds most to a kill: a second one follows a first only when nobody else
 -- is about as easy to hit, and a tougher unit counts by the share of its remaining health that the slug takes, so that one already damaged is finished off.
--- With an aircraft selected, or nothing, a ground unit counts a third. near: further weights, by target.
+-- With an aircraft selected, or nothing, a ground unit counts a third. near: further weights, by target; below 1 the selected target has no precedence.
 local function share(L,from,damage,most,near)
  local due={} for i=#S.shots,1,-1 do local q=S.shots[i] if S.now>q.t then table.remove(S.shots,i) else due[q.e]=(due[q.e] or 0)+q.d end end
  local best,bs,open,bv local c=current() local ground=c and not flies(c)
  for _,e in ipairs(L) do local hp,p,sent=e.a.g_Health,slugHits(e,len(sub(where(e),from))),due[e] or 0 local s=sent*p/hp
-  if s<1 and damage<hp and e==c and L[1]==e then best,open=e,true break
+  if s<1 and damage<hp and e==c and L[1]==e and not (near and near[e]<1) then best,open=e,true break
   elseif s<1 then local v=(damage<hp and p*math.min(1,damage/(hp-sent*p)) or p*(1-p)^(sent/damage))*(near and near[e] or 1)*(ground and 1 or flies(e) and 1 or 0.33) if not bv or v>bv then best,open,bv=e,true,v end
   elseif not open and (not bs or s<bs) then best,bs=e,s end end
  if most and best and not open and bs>=most then return end
@@ -260,8 +261,8 @@ end
 local function noseShot(i,turn)
  local c=current() local o,f=vec(S.pawn:K2_GetActorLocation()),nose() local from=below(along(o,f,1500)) local d
  local aim=aimHull(o,f) if aim then local v=sub(lead(from,aim.at,aim.e.v,SLUG_SPEED),from) if len(v)<SLUG_REACH and (alive(aim.e) or pierces(from,unit(v),nil,BURST_LIFE)) and share({aim.e},from,slugDamage(),2) then d=unit(v) end end
- if not d then local L,to,near={},{},{} for _,e in ipairs(inFront(30,40,nil,true)) do local v=sub(meet(e,from,SLUG_SPEED),from) local a=unit(v)
-   local x=math.deg(math.acos(math.min(1,math.max(dot(a,f),dot(unit(sub(where(e),from)),f))))) if len(v)<SLUG_REACH and x<25 then L[#L+1]=e to[e]=a near[e]=e==c and 2 or 1+math.max(0,1-x/6) end end   -- x: degrees from the nose to the enemy or to the point where the slug meets it, whichever is nearer. So aiming ahead by hand works as well as aiming at the enemy
+ if not d then local L,to,near={},{},{} for _,e in ipairs(inFront(300,40,nil,true)) do local v=sub(meet(e,from,SLUG_SPEED),from) local a=unit(v)
+   local x=math.deg(math.acos(math.min(1,math.max(dot(unit(sub(along(from,v,1),o)),f),dot(unit(sub(where(e),o)),f))))) if len(v)<SLUG_REACH and x<25 then L[#L+1]=e to[e]=a near[e]=e==c and 2 or 1+math.max(0,1-x/6) end end   -- x: degrees from the nose to the enemy or to the point where the slug meets it, whichever is nearer. So aiming ahead by hand works as well as aiming at the enemy
   local e=share(L,from,slugDamage(),2,near) d=e and to[e] end
  if not d and i>0 then local r=math.tan(math.rad(CFG.railgun_cone)) local q=turn+i*2*math.pi/(CFG.railgun_slugs-1) d=unit(along(along(f,vec(S.pawn.ThirdPersonModel:GetRightVector()),r*math.cos(q)),vec(S.pawn.ThirdPersonModel:GetUpVector()),r*math.sin(q))) end
  d=d or f local a=slug(from,d,slugDamage(),BURST_LIFE) trail(from,d,a) if S.od then S.od.splitSlug(S,a,from) end
@@ -296,7 +297,7 @@ end
 local function missileStart(a)
  refresh() S.busy=math.max(S.busy,S.now+12) a.g_BaseDamage=0 a:SetLifeSpan(45)   -- its smoke stays in the air for half a minute after the flight. The script deals the damage; with both, a missile that touches its target would hit twice
  local m={a=a,t=S.now,stop=S.now+10,look=0,weave={4+3*math.random(),6.28*math.random(),4+3*math.random(),6.28*math.random()}} S.missiles[#S.missiles+1]=m
- assign(m,locked(reachable(inFront(40,45))))
+ assign(m,reachable(locked(inFront(300,45))))
 end
 local function retarget(m)                -- the target is gone: take another one the missile can still turn to
  if S.now<m.look then return end m.look=S.now+0.3
@@ -429,7 +430,8 @@ local function dropped() guard('flares',fan) if S.od then S.od.flares=true end e
 local function stockFlares() local ready=S.pawn.ModuleReady if S.wasReady and not ready and S.pawn.g_SelectedModule==FLARES then dropped() end S.wasReady=ready end
 local function secondModule(down,pressed)
  local p=S.pawn
- if p.g_SelectedModule==FLARES and (S.haste or 1)>1 and not p.ModuleReady then S.moduleAt=S.moduleAt or S.now if S.now-S.moduleAt>=CFG.flare_reload/S.haste then p.ModuleReady=true S.wasReady=true S.moduleAt=nil end else S.moduleAt=nil end   -- the flares on the game's own key keep up with an overload
+ if p.g_SelectedModule~=FLARES or p.ModuleReady then S.moduleAt=nil else   -- the flares on the game's own key keep up with an overload; those dropped in one are ready at the same time if it ends before
+  if S.od and S.od.over then S.moduleAt=S.moduleAt or S.now+CFG.flare_reload/(S.haste or 1) end if S.moduleAt and S.now>=S.moduleAt then p.ModuleReady=true S.wasReady=true S.moduleAt=nil end end
  if p.g_SelectedModule==FLARES then if down then p.HighGArm=true elseif S.armed2 then p.HighGArm=false end S.armed2=down
  elseif pressed and S.now>=S.flareAt then S.flareAt=S.now+CFG.flare_reload/(S.haste or 1) local r=p.ModuleReady p:SpawnFlares() p.ModuleReady=r dropped() end
 end
@@ -568,15 +570,15 @@ local function readySlot(k)                -- ends the running reloads of one sl
   if m and valid(m) and not m.s_launched and len(sub(vec(m:K2_GetActorLocation()),vec(S.pawn:K2_GetActorLocation())))<10000 then S.late[k]=true   -- an EUBM falls for 0.8 s before it flies, and a new missile on its pylon would take its place: settle() tries again
   else n=n-1 row[F.loaded]=row[F.loaded]+1 row[F.reloading]=row[F.reloading]-1 load(w) end end)
 end
-local function allReady()                  -- every weapon, both sphere types and the flares: the reloads that are running end at once
- if S.od then guard('launch',S.od.launch,S) end   -- a missile that has left in this tick is taken over before its pylon gets a new one
+local function allReady()                  -- every weapon, both sphere types, the sentinels and the flares: the reloads that are running end at once
+ if S.od then guard('launch',S.od.launch,S) for _,q in ipairs(S.od.guns) do q.guard,q.fire=S.now,math.min(q.fire,S.now) end end   -- a missile that has left in this tick is taken over before its pylon gets a new one
  for k=1,math.min(4,S.pawn.w_WeaponInventory:GetArrayNum()) do readySlot(k) end
- S.ready={sphere=S.now,railsphere=S.now} S.flareAt=S.now if S.pawn.g_SelectedModule==FLARES then S.pawn.ModuleReady=true S.wasReady=true end
+ S.ready={sphere=S.now,railsphere=S.now} S.flareAt=S.now S.moduleAt=nil if S.pawn.g_SelectedModule==FLARES then S.pawn.ModuleReady=true S.wasReady=true end
 end
--- An overload: all reloads run `n` times as fast, and those that are running end at once. n=1: the usual times again.
-local function haste(n)
+-- An overload: all reloads run `n` times as fast, and with `begins` those that are running end at once. n=1: the usual times again.
+local function haste(n,begins)
  S.haste=n S.usual=S.usual or {} for k=1,S.pawn.w_WeaponInventory:GetArrayNum() do local row=S.pawn.w_WeaponInventory[k] S.usual[k]=S.usual[k] or row[F.reload] row[F.reload]=S.usual[k]/n end
- if n>1 then allReady() else S.usual=nil end
+ if begins then allReady() end if n==1 then S.usual=nil end
 end
 local function settle()                    -- a reload that allReady() or bothReady() has ended still runs out in the weapon and is then counted a second time. Only existing rows: reading one past the end adds an empty weapon
  if next(S.late) then if S.od then guard('launch',S.od.launch,S) end for k=1,4 do if S.late[k] then readySlot(k) end end end
@@ -776,7 +778,7 @@ loop(250,function() guard('hud',function()
    local function entry(name,x,s,mark) line(ui,'CrimsonMk1'..name,15,x,34,s,WHITE,0) if mark~=nil then line(ui,'CrimsonMk1'..name..'Next',15,x-2,34,mark and '>' or '',WHITE) end end
    local k=hint('next_phase_keys') local change=#CFG.next_phase_keys>0 and S.phase<#CFG.phase_health and k..'PHASE '..S.phase+1 or ''
    local last=S.phase==#CFG.phase_health and has('overload') and #CFG.next_phase_keys>0 local safe=S.guard-S.now local free=safe<=0 and change=='' and not last and not has('beam') and 175 or 0   -- the other entries move to the right end in a phase that has nothing for the key, once the seconds without damage are over
-   entry('Key',-128,safe>0 and string.format('SAFE %d',math.ceil(safe)) or od and (od.empty and string.format('BEAM %d/20',math.floor(od.charge*100)) or od.offer and (k~='' and k..'OVERLOAD' or 'OVERLOAD OK') or od.wait and string.format('OVERLOAD %d',math.ceil(od.wait)) or od.canEnd and (k~='' and k..'END' or 'END')) or change)
+   entry('Key',-128,od and od.empty and string.format('BEAM %d/20',math.floor(od.charge*100)) or safe>0 and string.format('SAFE %d',math.ceil(safe)) or od and (od.offer and (k~='' and k..'OVERLOAD' or 'OVERLOAD OK') or od.wait and string.format('OVERLOAD %d',math.ceil(od.wait)) or od.canEnd and (k~='' and k..'END' or 'END')) or change)
    for i,q in ipairs{{'sphere','sphere_keys','C-ORB '},{'railsphere','rail_sphere_keys','R-ORB '}} do local on=orbs and (nextOne or #CFG[q[2]]>0) entry(q[1],(i==1 and -602 or -437)+free,on and hint(q[2])..q[3]..wait(q[1]) or '',on and nextOne==q[1] and COUNT[q[1]]>0) end
    entry('Module',-272+free,#CFG.second_module_keys>0 and hint('second_module_keys')..(S.pawn.g_SelectedModule==FLARES and (S.armed2 and 'AOA ON' or 'AOA') or 'FLR '..(flares>0 and math.ceil(flares) or 'OK')) or '')   -- the module on the second key
    line(ui,'CrimsonMk1Phase',16,-236,-47,S.od and S.od.over and 'OVERLOAD' or 'PHASE '..S.phase,COLOR[math.min(S.phase,4)])

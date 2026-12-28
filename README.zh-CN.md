@@ -23,7 +23,7 @@
 2. 把压缩包里的 `CrimsonMk1` 文件夹复制到 `ProjectWingman\Binaries\Win64\ue4ss\Mods`。
 3. 在机库里选择 PW-Mk.I，从第一关起就有。
 
-启动游戏时默认是 Crimson，也就是 BOSS 版。`F7` 开关 Crimson，`F6` 开关 Overdrive，从下一次出击开始生效。全部武器、按键和设置见 [README_CN.txt](README_CN.txt)。
+启动游戏时默认是 Crimson，也就是 BOSS 版。`F7` 开关 Crimson，`F6` 开关 Overdrive，从下一次出击开始生效。武器、按键和主要设置见 [README_CN.txt](README_CN.txt)，每一项设置在 [config.lua](CrimsonMk1/Scripts/config.lua) 里都有说明（英文为主）。
 
 用键盘测试过单人战役关卡，以及前线-59 和征服模式的开头。手柄和 VR 没有测试过。
 

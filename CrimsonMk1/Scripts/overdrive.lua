@@ -146,7 +146,7 @@ local function strike(s,e,n)              -- n: only so many slugs, without the 
  for i=1,n or CFG.strike_slugs do X.later(0.6+i*0.15,function()
   if e and alive(e) then q.at=X.fix(where(e)) end local e=e and strikeTarget(s,e,q.at) local at=e and where(e) or X.place(q.at)
   local r=X.randomDir() local from={X=at.X+r.X*4000,Y=at.Y+r.Y*4000,Z=at.Z+top}
-  local a=X.slug(from,unit(sub(e and X.meet(e,from,X.slugSpeed) or at,from)),CFG.strike_damage) X.noTrace(a) OD.splitSlug(s,a,from)
+  local a=X.slug(from,unit(sub(e and X.meet(e,from,X.slugSpeed) or at,from)),CFG.strike_damage,math.max(5,top/X.slugSpeed+1)) X.noTrace(a) OD.splitSlug(s,a,from)
   if e then s.od.slugs[#s.od.slugs+1]={a=a,e=e,q=q,t=s.now+top/X.slugSpeed+0.5} end
  end) end
 end
@@ -209,7 +209,7 @@ end
 local function jump(s,lit,far,burning)    -- lit: the spheres or enemies it jumps from, {q=sphere or {kind='enemy',a=actor}, at=place, r=radius, n=0}; far: how far; burning: enemies left out
  local o=s.od far=far or CFG.split_range local most=CFG.split_targets*(o.over and 2 or 1)
  local L,open={},{} for _,q in ipairs(s.spheres) do local r=valid(q.a) and X.sphereRadius(q) or 0 if r>0 then open[#open+1]={at=vec(q.a:K2_GetActorLocation()),r=r} end end
- local function burns(e) for _,o in ipairs(open) do if len(sub(where(e),o.at))<o.r then return true end end end
+ local function burns(e) for _,o in ipairs(open) do if X.off(e,o.at,o.r)<o.r then return true end end end
  for _,e in ipairs(s.list) do if alive(e) then local best,bd for _,l in ipairs(lit) do local x=len(sub(where(e),l.at)) if x<far*100 and (not bd or x<bd) then best,bd=l,x end end if best and not burns(e) and not (burning and burning[e]) then L[#L+1]={e=e,l=best,d=bd} end end end
  table.sort(L,function(a,b) return a.d<b.d end)
  for _,x in ipairs(L) do local l=x.l if l.n<most then l.n=l.n+1
@@ -308,7 +308,7 @@ end
 local function shockTick(s)
  local o=s.od if not o.shock then return end local far,damage,strong=CFG.shock_damage_radius,CFG.shock_damage,o.shock=='strong' if strong then far,damage=CFG.trade_shock_radius,CFG.trade_shock_damage end o.shock=nil o.charge=1 o.empty=false if X.has('beam') and not o.over then s.pawn.GunAmmo=100 end if not CFG.shock_wave then return end
  local here=vec(s.pawn:K2_GetActorLocation()) local n,h=clearMissiles(s,here,CFG.shock_radius*100),0
- for _,up in ipairs{8000,-8000} do ring(s,nil,up,(strong and far or CFG.shock_radius)*100,strong and 9 or 6,0.7,0.7,0.3,strong and STRONG or WAVE,up>0 and 1 or 0) end   -- one above, one below: a ring at the aircraft's own height would show as a line on the horizon, and nobody would see it grow
+ for _,up in ipairs{8000,-8000} do ring(s,nil,up,(strong and far or CFG.shock_radius)*100,strong and 9 or 6,0.7,0.7,0.3,strong and STRONG or WAVE,up>0 and X.cfg.sound_volume or 0) end   -- one above, one below: a ring at the aircraft's own height would show as a line on the horizon, and nobody would see it grow
  if strong then X.later(0.6,function() local c=vec(s.pawn:K2_GetActorLocation()) for i=1,12 do local a=math.pi*i/6 X.burst({X=c.X+far*100*math.cos(a),Y=c.Y+far*100*math.sin(a),Z=c.Z},3) end end) end   -- explosions where its damage ends
  X.refresh(true) for _,e in ipairs(s.list) do if alive(e) and X.off(e,here,far*100)<far*100 and X.hurt(e,damage) then X.burst(where(e),1) h=h+1 end end
  s.count.shocked=s.count.shocked+n X.log(string.format('shock wave: %d missiles destroyed, %d enemies hit',n,h))
@@ -316,9 +316,10 @@ end
 
 ---------------------------------------------------------------- overload: in the last phase the next-phase key burns the last health bar for everything the aircraft has
 local LEAST=3                             -- seconds that an overload lasts at least, and needs health for
+local function enough(s) return s.hp>floorOf(s) and s.hp>=floorOf(s)+LEAST*CFG.overload_cost end
 local function overload(s,on)
- local o=s.od if on==(o.over or false) or on and not o.offer or not on and s.hp>floorOf(s) and s.now-o.since<LEAST then return end
- if not on then beamEnd(s) end o.over=on X.haste(on and math.max(1,CFG.overload_haste) or 1) o.shock=true
+ local o=s.od if on==(o.over or false) or on and not (o.offer and enough(s)) or not on and s.hp>floorOf(s) and s.now-o.since<LEAST then return end
+ beamEnd(s) o.over=on X.haste(on and math.max(1,CFG.overload_haste) or 1,on) o.shock=true
  if on then o.since,o.rain=s.now,s.now X.show() X.sound('boom',1,0.6) X.sound('charge',1,0.6) else o.canEnd=false o.again=s.now+CFG.overload_reload X.sound('boom',1,1.2) end
  X.log(on and 'overload' or string.format('overload over after %.1f s',s.now-o.since))
 end
@@ -329,9 +330,9 @@ local function killTick(s)                -- in the last phase the units you des
 end
 local function overloadTick(s,dt)
  local o=s.od local floor=floorOf(s) s.last=s.phase==#X.cfg.phase_health
- local able=not o.over and #X.cfg.next_phase_keys>0 and CFG.overload_power>0 and s.last and s.hp>floor and s.hp>=floor+LEAST*CFG.overload_cost o.offer=able and s.now>=o.again o.wait=able and not o.offer and o.again-s.now or nil o.canEnd=o.over and s.now-o.since>=LEAST if not o.over then return end
- if s.hp>floor then s.hp=math.max(floor,s.hp-CFG.overload_cost*dt) end s.count.overload=s.count.overload+dt if s.hp<=floor then return overload(s,false) end
- if CFG.overload_strike>0 and s.now>=o.rain then s.busy=math.max(s.busy,s.now+1) s.far=math.max(s.far,s.now+1) X.refresh()   -- slugs from orbit by themselves
+ local able=not o.over and #X.cfg.next_phase_keys>0 and CFG.overload_power>0 and s.last and enough(s) o.offer=able and s.now>=o.again o.wait=able and not o.offer and o.again-s.now or nil o.canEnd=o.over and s.now-o.since>=LEAST if not o.over then return end
+ if s.hp>floor then s.hp=math.max(floor,s.hp-CFG.overload_cost*math.min(dt,s.now-o.since)) end s.count.overload=s.count.overload+dt if s.hp<=floor then return overload(s,false) end
+ if CFG.overload_strike>0 and s.now>=o.rain then s.busy=math.max(s.busy,s.now+1) s.far=math.max(s.far,s.now+1) X.refresh(true)   -- slugs from orbit by themselves
   local e=X.current() if not e or e.d>CFG.strike_range*100 then e=X.inFront(1,60,CFG.strike_range*100)[1] end if e then o.rain=s.due(o.rain,CFG.overload_strike) strike(s,e,CFG.overload_strike_slugs) else o.rain=s.now+0.5 end end
 end
 
@@ -361,6 +362,7 @@ function OD.start(s)
  for _,k in ipairs{'nukes','nukeHits','strikes','beamHits','intercepts','sentinel','shocked','flakHits','strikeTurns','splitHits','overload','healed','blasted','nukeTurns','splits','shells'} do s.count[k]=0 end
  X.guard('missile list',OD.missiles,s)
  local name,about=X.text('ORS'),X.about('Orbital strike','轨道打击')   -- first, so that a failure here leaves the stock weapon as it was
+ if X.has('beam') or X.has('sentinels') then s.pawn.g_SelectedModule=0 end   -- this module comes with the flares on the game's own key, also when the AoA limiter was chosen for the Crimson version and the version changed on Conquest's map
  if CFG.eubm then X.guard('EUBM slot',X.fourthWeapon,'EUBM',{ammo=CFG.nuke_count,reload=CFG.nuke_reload,range=CFG.nuke_range}) else X.guard('sphere slot',X.orbs) end   -- before the launcher change: after it, the game puts the missile into slot 3
  if not CFG.orbital_strike then return end X.guard('ORS launcher',X.oneLauncher,'MSSL') local row=s.pawn.w_WeaponInventory[1] row[X.fields.name]=name row[X.fields.about]=about row[X.fields.range]=CFG.strike_range row[X.fields.ammo]=CFG.strike_ammo row[X.fields.reload]=CFG.strike_reload s.armed[1]=true
 end
@@ -368,7 +370,9 @@ function OD.tick(s,dt) X.guard('launch',launchTick,s) X.guard('EUBM',nukeTick,s)
 -- The aircraft is gone: without the script an EUBM would explode with the game's lasting orange screen and jammer, and a blast's screen would stay.
 function OD.endBlasts(s)
  for _,h in ipairs(s.od.haze) do if valid(h.a) then h.a.PostProcess.bEnabled=false end end
- for _,m in ipairs(s.od.flying) do if valid(m.a) then m.a:K2_DestroyActor() end end s.od.haze,s.od.flying={},{}
+ for _,m in ipairs(s.od.flying) do if valid(m.a) then m.a:K2_DestroyActor() end end
+ if CFG.eubm and s.fourth and valid(s.pawn) then s.pawn.WeaponArray4:ForEach(function(_,x) local w=x:get() if valid(w) and w.WeaponFired and valid(w.MissileRef) then w.MissileRef:K2_DestroyActor() end end) end   -- one that still falls: it is listed when its engine starts
+ s.od.haze,s.od.flying={},{}
 end
 function OD.stop(s) beamOff(s,true) for _,p in ipairs(s.od.pulses) do if valid(p.b) then p.b:K2_DestroyActor() end end s.od.pulses={} if s.od.over and valid(s.pawn) then X.haste(1) end end
 function OD.report(s) local c=s.count return string.format(', EUBM %d (%d hits, %d missiles), strikes %d, shells %d, beam hits %d, sentinels %d shots, %d missiles stopped, %d by shock waves, flak hits %d, split beam hits %d, overload %.0f s, %.0f health for kills',c.nukes,c.nukeHits,c.blasted,c.strikes,c.shells,c.beamHits,c.sentinel,c.intercepts,c.shocked,c.flakHits,c.splitHits,c.overload,c.healed) end
