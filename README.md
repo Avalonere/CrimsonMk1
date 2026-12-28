@@ -6,6 +6,8 @@ A UE4SS script mod for **Project Wingman** 2.1.1A. Your PW-Mk.I gets the weapons
 
 **Download:** [Nexus Mods](https://www.nexusmods.com/projectwingman/mods/938) or [GitHub releases](https://github.com/Avalonere/CrimsonMk1/releases)
 
+**Video:** [YouTube](https://youtu.be/ERrj49PhLss)
+
 ![The four phases](screenshots/01-four-phases.jpg)
 
 | Crimson | Overdrive |
