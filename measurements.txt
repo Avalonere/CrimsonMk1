@@ -121,6 +121,7 @@ Beam through a sphere 1.5 km ahead, 4 enemies held 1 km from its centre, C_M20 a
  Frame rate on msi, 2560x1440, C_M20, phase 4: 95 without firing, 91-92 with the beam splitting at a sphere
 Sentinels, enemies held 700 m ahead: phase 1 1.00 shots a second; phase 4 3.33 shots, 28 damage a second, at least 0.15 s between two shots, two of the four on each of the nearest two enemies. 6 missiles fired at the player at once, stopped within 1 s: phase 1 2, phase 4 4
  Enemy that appears 1 km away, wait for the first shot, 8 times each: phase 1 0.29-0.72 s, phase 4 0.12-0.90 s; 1.7 scans of all units a second while nobody is in range
+ Enemy held 700 m away in 40 directions in turn, beams that go through the aircraft (counted on its model, every tick): each beam from its sentinel's own tip 14.1% in phase 1, 10.5% in phase 4; from a tip with a clear line 0.6% and 0.2%; shots per direction the same
 Orbital strike on groups at 3 km, everybody else 90 km away, destroyed: 3 fighters 2 (the third left with 10 of 35), 1 fighter 1, 5 ground units (10 health) 5, 2 fighters at 7 km 2. 2 fighters with 1000 health: all five slugs on the target, 125
 EUBM blast, missiles held around it: enemy at 500 m and 1400 m destroyed, enemy at 2000 m and own at 500 m fly on; without the clearing all four fly on
 Railgun spheres at 2.5 km, a selected enemy with 9000 health among others with 35, slugs meant for it of 45: 27 among 3 and among 9 others; without a share of its own 26 and 1

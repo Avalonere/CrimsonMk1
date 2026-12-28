@@ -4,11 +4,12 @@
 local dir=debug.getinfo(1,'S').source:match('^@?(.*[/\\])') or ''
 local CFG=dofile((CRIMSON_DIR or dir)..'config.lua')
 do -- a config.lua from an earlier version lacks the newer settings: take those from defaults.lua, the packaged copy of config.lua
- local D=dofile((CRIMSON_DIR or dir)..'defaults.lua') CFG.overdrive=CFG.overdrive or {} for _,q in ipairs{{CFG,D},{CFG.overdrive,D.overdrive}} do for k,v in pairs(q[2]) do local x=q[1][k] if x==nil or type(x)=='table' and next(x)==nil and not k:find('_keys$') then q[1][k]=v end end end   -- {} means no keys, but nothing for any other setting
- for _,q in ipairs{{CFG,D},{CFG.overdrive,D.overdrive}} do for k,v in pairs(q[2]) do local x,t=q[1][k],type(v) if (t=='number' or t=='table') and k~='overdrive' and not k:find('_keys$') then   -- a setting made of numbers: false counts as 0, anything else that is no number as if it were missing
-  if x==false then q[1][k]=0 elseif type(x)~='number' and not (type(x)=='table' and (t=='table' or k=='missile_count')) then q[1][k]=v end end end end
+ local D=dofile((CRIMSON_DIR or dir)..'defaults.lua') if type(CFG.overdrive)~='table' then CFG.overdrive={} end for _,q in ipairs{{CFG,D},{CFG.overdrive,D.overdrive}} do for k,v in pairs(q[2]) do local x=q[1][k] if x==nil or type(x)=='table' and next(x)==nil and not k:find('_keys$') then q[1][k]=v end end end   -- {} means no keys, but nothing for any other setting
+ for _,q in ipairs{{CFG,D},{CFG.overdrive,D.overdrive}} do for k,v in pairs(q[2]) do local x,t=q[1][k],type(v) if (t=='number' or t=='table') and k~='overdrive' and not k:find('_keys$') then   -- a setting made of numbers: false counts as 0, anything else that is no number as if it were missing; the same for each number of a list
+  if x==false then q[1][k]=0 elseif type(x)=='table' and #x>0 and (t=='table' or k=='missile_count') then local w=t=='table' and v or {v} for i=1,#x do if x[i]==false then x[i]=0 elseif type(x[i])~='number' then x[i]=w[math.min(i,#w)] end end elseif type(x)~='number' then q[1][k]=v end end end end
  for k,v in pairs(D) do if k:find('_keys$') then local x=CFG[k] if type(x)~='table' then x=type(x)=='string' and {x} or x==false and {} or v end for _,n in ipairs(x) do if type(n)~='string' then x=v break end end CFG[k]=x end end   -- 'K' without braces, or false for none; a number is no key's name
- if type(CFG.phase_health)=='number' then local h=CFG.phase_health CFG.phase_health={h,h,h,h} end for i=1,#CFG.phase_health do CFG.phase_health[i]=math.max(1,CFG.phase_health[i] or D.phase_health[i] or 1) end   -- a bar of 0 has no percentage to show
+ if type(CFG.phase_health)=='number' then local h=CFG.phase_health CFG.phase_health={h,h,h,h} end for i=1,#CFG.phase_health do CFG.phase_health[i]=math.max(1,CFG.phase_health[i]) end   -- a bar of 0 has no percentage to show
+ if not ({boss=true,overdrive=true,stock=true})[CFG.start_mode] then CFG.start_mode=D.start_mode end
 end
 
 CRIMSON_GEN=(CRIMSON_GEN or 0)+1          -- a newer copy of this script retires the older one
@@ -54,7 +55,7 @@ local SPHERE_ARM=4                        -- seconds a sphere travels before it 
 local RAIL_ARM=5                        -- the same for a railgun sphere, which then fires within two seconds
 local SPHERE_LIFE=10.5                    -- seconds until the game removes a burst sphere; it shrinks during the last four
 local RANGE=900000                        -- the BML-U's stock lock-on range
-local LISTED do local o=CFG.overdrive LISTED=math.max(RANGE*1.3,(math.max(o.beam_range,o.overload_range,o.sentinel_range,o.overload_sentinel_range,o.strike_range)+100)*100) end   -- enemies farther away than this are left out while no weapon needs them
+local LISTED do local o=CFG.overdrive LISTED=math.max(RANGE*1.3,(math.max(o.beam_range,o.gun_range,o.overload_range+o.overload_arc,o.sentinel_range,o.overload_sentinel_range,o.strike_range)+100)*100) end   -- enemies farther away than this are left out while no weapon needs them
 
 ---------------------------------------------------------------- maths
 local function vec(v) return {X=v.X,Y=v.Y,Z=v.Z} end
@@ -558,7 +559,7 @@ local function kick()
  local s,cam,base,set=S local on=s.kick s.kick=S.pawn:GetGameTimeSinceCreation() if on then return end   -- one is under way: it starts again. Two at once would take each other's values for the game's
  local function back() if cam and valid(cam) then cam:SetFieldOfView(base) end cam=nil end s.unkick=function() back() s.kick=nil end
  loop(10,function()
-  if S~=s then return true end if not valid(s.pawn) then back() s.kick=nil return true end   -- finish() has called back() then: the camera may be gone with its level
+  if S~=s or not s.kick then return true end if not valid(s.pawn) then back() s.kick=nil return true end   -- finish() has called back() then: the camera may be gone with its level
   local t=s.pawn:GetGameTimeSinceCreation()-s.kick local c=s.pawn.c_ActiveCamera if t>0.9 or not valid(c) then back() s.kick=nil return true end
   if cam and c:GetAddress()~=cam:GetAddress() then back() end
   if not cam then cam,base=c,c.FieldOfView elseif math.abs(c.FieldOfView-set)>0.01 then base=c.FieldOfView end
@@ -624,7 +625,6 @@ local function finish(why,clear)
  if s.od then guard('blast end',OD.endBlasts,s) if clear then guard('overdrive end',OD.stop,s) end end
  S=nil local c=s.count log(string.format('ended (%s): phase %d, missile hits %d, railgun bursts %d, spheres %d (%d hits), rail spheres %d (%d slugs), trail hits %d',why,s.phase,c.missileHits,c.burst,c.sphere,c.sphereHits,c.railsphere,c.sphereSlugs,c.trailHits)..(s.od and OD.report(s) or ''))
 end
-CRIMSON.stop=function() finish('reload',true) end
 CRIMSON.toggle=function(mode) CRIMSON.mode=CRIMSON.mode==mode and 'stock' or mode CRIMSON.notice=os.clock()+4 log(CRIMSON.mode..' from the next flight') end
 
 local held={}                             -- keys are read from the game, so mouse buttons and gamepads work and other windows do not
@@ -722,6 +722,7 @@ local function ownedCQ(gi) local L=gi.CQ_SavedPlayerAircraft for i=1,#L do if L[
 local building                            -- the game instance while Conquest's page is being built
 local function hangarBuilt() if building and valid(building) then campaignDone(building,false) end building=nil end
 local function closeHangar() hangarBuilt() local h=hangar local e=h and valid(h.gi) and h.find(h.gi) if e then for i,k in ipairs(h.keys) do e[k]=h.was[i] end end hangar=nil end
+CRIMSON.stop=function() finish('reload',true) closeHangar() end
 local function openHangar(a)
  closeHangar() local gi=FindFirstOf('WingmanInstance_C') local T=gi.CM_ActiveAircraftDataTable
  local r=T:FindRow(ROW) if not r then T:AddRow(ROW,obj('/Game/ProjectWingman/Blueprints/Data/AircraftData/DB_Aircraft.DB_Aircraft'):FindRow(ROW)) end
@@ -803,7 +804,9 @@ local HANGAR={boss='CRIMSON',overdrive='OVERDRIVE',stock='Prototype'}
 local THIRD=2
 local function thirdName() return (CFG.overdrive.beam and about('Cordium beam','碳铀光束') or about('Sentinels','哨兵光束')):ToString() end   -- a Lua string
 local function offered() return CRIMSON.mode=='overdrive' and (CFG.overdrive.beam or CFG.overdrive.sentinels) end
-local subtitle={}                         -- aircraft -> the line under its name: the game does not always renew it when the version stood there
+-- The hangar shows the name and the line under it from these two fields, which it fills anew for every aircraft. Text written onto the page itself would stay for all of them.
+local TITLE,ROLE='AircraftName_2_5CB9A37949A9BDF064727BADBD2474F7','Role_4_DA9BF3724F3BEBE56920B1865FE67EDF'
+local function fill(ui,name,role) local d=ui.DataStructure if d[TITLE]:ToString()~=name then d[TITLE]=FText(name) end if d[ROLE]:ToString()~=role then d[ROLE]=FText(role) end end
 local flaresText                          -- the game's word for the flares on Conquest's map, while the third module's name stands there
 local NAME='PW-Mk.I'
 local entered=false                       -- the aircraft's own page is open and has the player's module
@@ -831,13 +834,9 @@ loop(100,function() guard('hangar',function()
  end
  if kind~='HangarActor_C' then return end
  local mine=a.CurrentAircraftName:ToString()==ROW
- for _,ui in ipairs(FindAllOf('HangarStat_C') or {}) do if valid(ui) and ui:IsVisible() and valid(ui.TextBlock_36) then
-  local shown=ui.TextBlock_36:GetText():ToString()
-  if mine and (a.ConquestOverride or shown==NAME) then put(ui.TextBlock_36,NAME) put(ui.TextBlock_37,HANGAR[CRIMSON.mode])
-  elseif a.ConquestOverride and shown==NAME then put(ui.TextBlock_36,'') put(ui.TextBlock_37,'')   -- Conquest leaves the name of every aircraft empty
-  elseif not mine and not a.ConquestOverride then local k,s=a.CurrentAircraftName:ToString(),ui.TextBlock_37:GetText():ToString()
-   if s=='CRIMSON' or s=='OVERDRIVE' then put(ui.TextBlock_37,subtitle[k] or '') elseif shown~=NAME then subtitle[k]=s end
-  end
+ for _,ui in ipairs(FindAllOf('HangarStat_C') or {}) do if valid(ui) and ui:IsVisible() then local shown=ui.DataStructure[TITLE]:ToString()
+  if mine and (a.ConquestOverride or shown==NAME) then fill(ui,NAME,HANGAR[CRIMSON.mode])
+  elseif a.ConquestOverride and shown==NAME then fill(ui,'','') end   -- Conquest leaves the name of every aircraft empty
  end end
  for _,ui in ipairs(FindAllOf('HangarStatic_C') or {}) do if valid(ui) and ui:IsVisible() then if a.HangarState~=0 then moduleButton(ui,mine and offered()) entered=true else entered=false end end end   -- 0: the list of aircraft, where the mouse already shows one; the click on it sets the page's number anew
 end) end)

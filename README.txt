@@ -1,5 +1,5 @@
 CRIMSON MK.I - the final boss's PW-Mk.I, and an Overdrive version
-Version 1.4.2, for Project Wingman 2.1.1A
+Version 1.4.3, for Project Wingman 2.1.1A
 
 Your PW-Mk.I gets the weapons, phases and health of the final boss, or a fan-made loadout that goes further. The mod
 is a UE4SS script. It changes no game files, and it leaves every other aircraft alone.
@@ -108,12 +108,12 @@ OVERDRIVE WEAPONS (all of them from take-off; the starred ones grow stronger wit
                    does so all the time it is in the sphere, a slug of the RG or the ORS once, and those of the railgun
                    spheres every 0.3 s at each sphere. So launch both types together (G and B): the Cordium spheres open
                    just before the railgun spheres fire through them.
-  Sentinels *      With the Cordium beam chosen. Beams from the two fin tips that hit enemies within 2 km and shoot
-                   down missiles aimed at you.
-                   They take the nearest enemy; one behind you counts as half as far away. Their beams are
-                   white with violet edges, those that stop a missile blue-white.
-                   Each fires every 2 s and stops a missile every 5 s. In phase 4 the wing tips add two more, and
-                   each of the four fires every 1.2 s and stops a missile every 2 s.
+  Sentinels *      With the Cordium beam chosen. Two beams that hit enemies within 2 km and shoot down missiles
+                   aimed at you. Each shot starts at a fin tip or wing tip from which it does not cross your
+                   aircraft. They take the nearest enemy; one behind you counts as half as far away. The beams
+                   are teal, those that stop a missile blue-white.
+                   Each fires every 2 s and stops a missile every 5 s. Phase 4 adds two more, and each of the
+                   four fires every 1.2 s and stops a missile every 2 s.
   OVERLOAD         Phase 4 only: hold K for half a second to burn your last health bar, 30 a second, for everything the
                    aircraft has. All weapons and the flares are ready at once and reload three times as fast. The aircraft
                    turns a fifth faster and speeds up more than twice as fast. The beam turns white-hot, needs no

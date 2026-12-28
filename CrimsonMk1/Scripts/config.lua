@@ -91,7 +91,7 @@ return {
   overload_sentinel_range=3000, overload_sentinel_reload=0.4,    -- range for enemies; reload for enemies and missiles
   overload_strike=1.5, overload_strike_slugs=2,                  -- slugs from orbit fall by themselves this often, within strike_range; 0 = never
   split_range=1800, split_damage=8, split_targets=3, split_reload=0.3,   -- a beam, or a slug of the RG, the ORS or a railgun sphere, through an open Cordium sphere jumps to this many enemies around it that are in no sphere; a beam, and the slugs of the railgun spheres, every split_reload seconds
-  sentinel_count={2,2,2,4},                                      -- beams, 0 to 4: 2 from the fin tips, 4 with the wing tips
+  sentinel_count={2,2,2,4},                                      -- beams, 0 to 4
   sentinel_range=2000, sentinel_damage=10, sentinel_reload={2,1.6,1.2,1.2},   -- each beam
   sentinel_defence=1200, sentinel_defence_reload={5,4,3,2},      -- missiles aimed at you, shot down inside this distance
   shock_radius=1500,                                             -- a phase change destroys the enemy missiles inside this distance
