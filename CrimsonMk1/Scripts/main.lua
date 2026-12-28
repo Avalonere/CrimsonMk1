@@ -133,13 +133,29 @@ end
 local function track()                    -- the game moves units by script, so speed comes from position differences
  for _,L in ipairs{S.list,S.hulls} do for _,e in ipairs(L) do if valid(e.a) then
   local p=vec(e.a:K2_GetActorLocation()) local dt=S.now-e.t
-  if dt>0.09 then local v={X=(p.X-e.p.X)/dt,Y=(p.Y-e.p.Y)/dt,Z=(p.Z-e.p.Z)/dt} if len(v)<150000 then e.v=v end e.p,e.t=p,S.now end e.now=p
+  if dt>0.09 then local v={X=(p.X-e.p.X)/dt,Y=(p.Y-e.p.Y)/dt,Z=(p.Z-e.p.Z)/dt} if len(v)<150000 then local g=sub(v,e.v) local l=len(g)/dt local o=e.g or {X=0,Y=0,Z=0} e.g=dt<0.3 and l<60000 and {X=(o.X+g.X/dt)/2,Y=(o.Y+g.Y/dt)/2,Z=(o.Z+g.Z/dt)/2} or nil e.v=v else e.g=nil end e.p,e.t=p,S.now end e.now=p
  end end end
 end
 local function where(e) return e.now or e.p end
+-- Where a shot of this speed meets the unit if it keeps its turn for up to TURN seconds and flies straight on after that. A dodging fighter turns with up to 20 g: in the
+-- 0.6 s that a slug needs for a kilometre it gets 40 m away from the straight line, and a slug reaches 25 m.
+local TURN=1.2
+local function meet(e,from,speed)
+ speed=math.max(speed,1) local at=where(e) local g,s=e.g,len(e.v) if not g or s<3000 then return lead(from,at,e.v,speed) end
+ local u=unit(e.v) g=along(g,u,-dot(g,u)) local w=len(g)/s if w<0.02 then return lead(from,at,e.v,speed) end   -- w: radians per second
+ local to=at for _=1,4 do local time=len(sub(to,from))/speed local b=math.min(time,TURN) local x,y=math.sin(w*b),1-math.cos(w*b)
+  local rest=time-b to=along(along(at,e.v,x/w+rest*math.cos(w*b)),g,y/w/w+rest*x/w) end
+ return to
+end
+-- The collision meshes of the most common warships (cruiser, frigate) have no shape that GetClosestPointOnCollision can measure to: it returns -1 for them. This gives the distance to the mesh's own box instead.
+local function boxGap(e,p)
+ local h=e.hull if not e.box then local lo,hi={},{} h:GetLocalBounds(lo,hi) lo,hi=lo.Min or lo,hi.Max or hi e.box={X={lo.X,hi.X},Y={lo.Y,hi.Y},Z={lo.Z,hi.Z}} end
+ local v,k=sub(p,vec(h:K2_GetComponentLocation())),vec(h:K2_GetComponentScale()) local s=0
+ for i,d in pairs{X=h:GetForwardVector(),Y=h:GetRightVector(),Z=h:GetUpVector()} do local x,b=dot(v,vec(d)),e.box[i] local g=math.max(b[1]*k[i]-x,x-b[2]*k[i],0) s=s+g*g end return math.sqrt(s)
+end
 local function off(e,p,far)              -- from the point p to a unit: to the surface of a ship or airship, which reaches up to 290 m from its centre, otherwise to the centre. far: beyond this distance (1 km) the surface does not matter
  local d=len(sub(where(e),p)) local h=hull(e) if not h or d>e.size+(far or 100000) then return d end
- local ok,q=pcall(function() return h:GetClosestPointOnCollision(p,{},FName('None')) end) return ok and q>=0 and math.min(d,q) or d
+ local ok,q=pcall(function() local q=not e.box and h:GetClosestPointOnCollision(p,{},FName('None')) or -1 return q<0 and boxGap(e,p) or q end) return ok and q>=0 and math.min(d,q) or d
 end
 local function pass(e,p,d,l,near)        -- how close the line from p, l long in the direction d, comes to a unit. For a hull it goes along the line in steps that the distance to the surface allows, and stops at the first place nearer than `near`. Second result: how far along the line that is
  local v=sub(where(e),p) local x=dot(v,d) local at=math.max(0,math.min(l,x)) local best=len(along(v,d,-at)) if not hull(e) or best>e.size+near then return best,at end
@@ -148,11 +164,12 @@ local function pass(e,p,d,l,near)        -- how close the line from p, l long in
 end
 local function fix(p) return {p=p,o=origin()} end
 local function place(q) return along(q.p,sub(q.o,origin()),1) end
+local function nose() return vec(S.pawn.ThirdPersonModel:GetForwardVector()) end   -- where the visible aircraft points, as for the stock gun and railgun: in a hard turn 18 degrees ahead of the actor, which keeps to the flight path, and in a stall at any angle to it
 local function current()                  -- the unit the player has selected
  local u=S.pawn.t_CurrentTarget if valid(u) then local e=S.by[u:GetAddress()] if e and alive(e) then return e end end
 end
 local function inFront(n,cone,range,strict)   -- selected target first, wherever it is (strict: only inside the cone), then the enemies nearest the nose
- local o,f=vec(S.pawn:K2_GetActorLocation()),vec(S.pawn:GetActorForwardVector()) local L={} local c=current()
+ local o,f=vec(S.pawn:K2_GetActorLocation()),nose() local L={} local c=current()
  for _,e in ipairs(S.list) do if alive(e) and e.d<(range or RANGE) then local x=dot(unit(sub(where(e),o)),f) if x>math.cos(math.rad(cone)) or e==c and not strict then L[#L+1]={e=e,s=(e==c and -1e9 or 0)+e.d*(2-x)} end end end
  table.sort(L,function(a,b) return a.s<b.s end) local R={} for i=1,math.min(n,#L) do R[i]=L[i].e end return R
 end
@@ -205,7 +222,7 @@ local function sound(kind,volume,pitch)   -- in the pilot's ears: the weapons th
 end
 -- The slugs start 30 m under the nose: from the nose itself, the outside camera flies through their trails and the screen stays white for two seconds. Near the ground they start higher.
 local function below(at)
- local down=along({X=0,Y=0,Z=0},vec(S.pawn:GetActorUpVector()),-1) local hit={}
+ local down=along({X=0,Y=0,Z=0},vec(S.pawn.ThirdPersonModel:GetUpVector()),-1) local hit={}
  local found=obj('/Script/Engine.Default__KismetSystemLibrary'):LineTraceSingle(S.pawn,at,along(at,down,4500),0,false,{S.pawn},0,hit,true,{R=0,G=0,B=0,A=0},{R=0,G=0,B=0,A=0},0)
  return along(at,down,found and math.max(0,(hit.OutHit or hit).Distance-1500) or 3000)
 end
@@ -214,9 +231,17 @@ end
 -- A fighter turns away from most slugs, so it is worth a whole burst beyond a kilometre or two; other units rarely move out of the way.
 local function slugHits(e,d) return e.a:GetClass():GetFName():ToString():find('Fighter',1,true) and math.max(0.12,math.min(0.9,60000/d)) or 0.9 end
 local function slugDamage() return S.od and CFG.overdrive.slug_damage or CFG.slug_damage*scale() end   -- of the burst; a sphere's slug has slug_damage*scale()
-local function share(L,from,damage,most)
+local function flies(e) return e.a:GetClass():GetFName():ToString():find('Air',1,true)~=nil end
+-- The selected target, when it is first in L and takes several slugs, gets them before anybody else. Otherwise the next slug goes where it adds most to a kill: a second one follows a first only when nobody else
+-- is about as easy to hit, and a tougher unit counts by the share of its remaining health that the slug takes, so that one already damaged is finished off.
+-- With an aircraft selected, or nothing, a ground unit counts a third. near: further weights, by target.
+local function share(L,from,damage,most,near)
  local due={} for i=#S.shots,1,-1 do local q=S.shots[i] if S.now>q.t then table.remove(S.shots,i) else due[q.e]=(due[q.e] or 0)+q.d end end
- local best,bs,open for _,e in ipairs(L) do local s=due[e] and due[e]*slugHits(e,len(sub(where(e),from)))/e.a.g_Health or 0 if s<1 then best,open=e,true break end if not bs or s<bs then best,bs=e,s end end
+ local best,bs,open,bv local c=current() local ground=c and not flies(c)
+ for _,e in ipairs(L) do local hp,p,sent=e.a.g_Health,slugHits(e,len(sub(where(e),from))),due[e] or 0 local s=sent*p/hp
+  if s<1 and damage<hp and e==c and L[1]==e then best,open=e,true break
+  elseif s<1 then local v=(damage<hp and p*math.min(1,damage/(hp-sent*p)) or p*(1-p)^(sent/damage))*(near and near[e] or 1)*(ground and 1 or flies(e) and 1 or 0.33) if not bv or v>bv then best,open,bv=e,true,v end
+  elseif not open and (not bs or s<bs) then best,bs=e,s end end
  if most and best and not open and bs>=most then return end
  if best then S.shots[#S.shots+1]={e=best,d=damage,t=S.now+len(sub(where(best),from))/SLUG_SPEED+0.2} end return best
 end
@@ -233,11 +258,12 @@ local function aimHull(o,f)
 end
 -- An enemy gets up to twice the slugs it should take, in case some miss. A slug that is left over, or has nobody in reach, joins a cone: the first slug of the burst flies along the nose, the others evenly around it.
 local function noseShot(i,turn)
- local o,f=vec(S.pawn:K2_GetActorLocation()),vec(S.pawn:GetActorForwardVector()) local from=below(along(o,f,1500)) local d
+ local c=current() local o,f=vec(S.pawn:K2_GetActorLocation()),nose() local from=below(along(o,f,1500)) local d
  local aim=aimHull(o,f) if aim then local v=sub(lead(from,aim.at,aim.e.v,SLUG_SPEED),from) if len(v)<SLUG_REACH and (alive(aim.e) or pierces(from,unit(v),nil,BURST_LIFE)) and share({aim.e},from,slugDamage(),2) then d=unit(v) end end
- if not d then local L,to={},{} for _,e in ipairs(inFront(20,25,nil,true)) do local v=sub(lead(from,where(e),e.v,SLUG_SPEED),from) local a=unit(v) if len(v)<SLUG_REACH and dot(a,f)>math.cos(math.rad(25)) then L[#L+1]=e to[e]=a end end
-  local e=share(L,from,slugDamage(),2) d=e and to[e] end
- if not d and i>0 then local r=math.tan(math.rad(CFG.railgun_cone)) local q=turn+i*2*math.pi/(CFG.railgun_slugs-1) d=unit(along(along(f,vec(S.pawn:GetActorRightVector()),r*math.cos(q)),vec(S.pawn:GetActorUpVector()),r*math.sin(q))) end
+ if not d then local L,to,near={},{},{} for _,e in ipairs(inFront(30,40,nil,true)) do local v=sub(meet(e,from,SLUG_SPEED),from) local a=unit(v)
+   local x=math.deg(math.acos(math.min(1,math.max(dot(a,f),dot(unit(sub(where(e),from)),f))))) if len(v)<SLUG_REACH and x<25 then L[#L+1]=e to[e]=a near[e]=e==c and 2 or 1+math.max(0,1-x/6) end end   -- x: degrees from the nose to the enemy or to the point where the slug meets it, whichever is nearer. So aiming ahead by hand works as well as aiming at the enemy
+  local e=share(L,from,slugDamage(),2,near) d=e and to[e] end
+ if not d and i>0 then local r=math.tan(math.rad(CFG.railgun_cone)) local q=turn+i*2*math.pi/(CFG.railgun_slugs-1) d=unit(along(along(f,vec(S.pawn.ThirdPersonModel:GetRightVector()),r*math.cos(q)),vec(S.pawn.ThirdPersonModel:GetUpVector()),r*math.sin(q))) end
  d=d or f local a=slug(from,d,slugDamage(),BURST_LIFE) trail(from,d,a) if S.od then S.od.splitSlug(S,a,from) end
 end
 local function railBurst()                -- replaces the stock single shot
@@ -253,7 +279,7 @@ local MISSILE_LOCK=450000                 -- lock-on range of the slot
 local MISSILE_TOP=111111                  -- a missile's top speed; the game's own number for it goes on rising
 local function missileReach() return math.max(300000,math.min(750000,333000+182000*math.log(0.077/(S.step or 0.02)))) end   -- how far one flies in its 8 s. It gains speed with every frame: 3.3 km at 13 frames per second, 5.3 at 37, 6.5 at 72
 -- A target gets missiles until those expected to hit would destroy it, then the next target gets them:
--- the selected one first, then those nearest the nose. Once every target has enough, the rest go to the least covered one.
+-- the locked ones first, then the selected one, then those nearest the nose. Once every target has enough, the rest go to the least covered one.
 local function assign(m,L)
  local due={} for _,o in ipairs(S.missiles) do if o~=m and o.e then due[o.e]=(due[o.e] or 0)+1 end end
  local best,bs for _,e in ipairs(L) do local s=(due[e] or 0)*missileDamage()*MISSILE_HITS/e.a.g_Health if s<1 then best=e break end if not bs or s<bs then best,bs=e,s end end
@@ -262,10 +288,15 @@ end
 local function reachable(L)               -- those a missile can catch before it burns out after 8 s; if there are none, all
  local o,far=vec(S.pawn:K2_GetActorLocation()),missileReach() local R={} for _,e in ipairs(L) do if len(sub(along(where(e),e.v,8),o))<far then R[#R+1]=e end end return #R>0 and R or L
 end
+-- The units with a red box on the HUD get theirs before all others. The game empties their list at the first missile, so the salvo keeps it.
+local function locked(L)
+ local T=S.pawn.t_CurrentLockedTarget if S.now-(S.launched or -9)>0.35 or #T>0 then S.locks={} for i=1,#T do local u=T[i] local e=valid(u) and S.by[u:GetAddress()] if e then S.locks[#S.locks+1]=e end end end S.launched=S.now
+ local R,had={},{} for _,Q in ipairs{S.locks,L} do for _,e in ipairs(Q) do if alive(e) and not had[e.u:GetAddress()] then had[e.u:GetAddress()]=true R[#R+1]=e end end end return R
+end
 local function missileStart(a)
  refresh() S.busy=math.max(S.busy,S.now+12) a.g_BaseDamage=0 a:SetLifeSpan(45)   -- its smoke stays in the air for half a minute after the flight. The script deals the damage; with both, a missile that touches its target would hit twice
  local m={a=a,t=S.now,stop=S.now+10,look=0,weave={4+3*math.random(),6.28*math.random(),4+3*math.random(),6.28*math.random()}} S.missiles[#S.missiles+1]=m
- assign(m,reachable(inFront(40,45)))
+ assign(m,locked(reachable(inFront(40,45))))
 end
 local function retarget(m)                -- the target is gone: take another one the missile can still turn to
  if S.now<m.look then return end m.look=S.now+0.3
@@ -276,7 +307,7 @@ local function retarget(m)                -- the target is gone: take another on
 end
 -- The game's own guidance weaves by an amount that depends on the frame rate. One second after the launch the script keeps
 -- the missile's heading itself and turns it towards the point where missile and target would meet, `rate` degrees per second. A micro-missile
--- weaves around that heading, as the boss's do, until it is near its target. rel: from the missile to the target, step: its change since the last tick
+-- turns up to twice as fast when its circle would otherwise lead past the target, and weaves around that heading, as the boss's do, until it is near. rel: from the missile to the target, step: its change since the last tick
 local WEAVE=8                             -- degrees
 local function steer(m,rel,step,dt,rate)
  local v=math.min(m.a.p_CurrentForwardSpeed,MISSILE_TOP) if dt<=0 or S.now<m.t+1 or not (v>1000) then return end
@@ -284,7 +315,7 @@ local function steer(m,rel,step,dt,rate)
  local t=math.min(len(rel)/v,3) local d=unit({X=rel.X+vt.X*t,Y=rel.Y+vt.Y*t,Z=rel.Z+vt.Z*t})
  local c=dot(f,d) if c<0 then return end
  if not m.f then m.a.l_YawSpeed=0 m.a['l_Turn speed']=0 end
- local a=math.acos(math.min(1,c)) local k=a>0 and math.min(1,math.rad(rate)*dt/a) or 1
+ local a=math.acos(math.min(1,c)) if m.weave then rate=math.max(rate,math.min(2*rate,math.deg(2.2*v*math.sin(a)/math.max(len(rel),1)))) end local k=a>0 and math.min(1,math.rad(rate)*dt/a) or 1
  m.f=unit({X=f.X+(d.X-f.X)*k,Y=f.Y+(d.Y-f.Y)*k,Z=f.Z+(d.Z-f.Z)*k}) local r,q=rot(m.f),m.weave
  if q then local w=WEAVE*math.max(0,math.min(1,(len(rel)-20000)/40000)) r={Pitch=r.Pitch+w*math.sin(S.now*q[1]+q[2]),Yaw=r.Yaw+w*math.sin(S.now*q[3]+q[4]),Roll=0} end m.a:K2_SetActorRotation(r,true)
 end
@@ -330,7 +361,7 @@ local function spherePlaces(n)
  return L
 end
 local function sphereSalvo(kind,n)
- refresh() local o,f=vec(S.pawn:K2_GetActorLocation()),vec(S.pawn:GetActorForwardVector())
+ refresh() local o,f=vec(S.pawn:K2_GetActorLocation()),nose()
  local T=kind=='sphere' and spherePlaces(n) or inFront(n,60) S.busy=math.max(S.busy,S.now+SPHERE_ARM+SPHERE_LIFE+3) S.far=math.max(S.far,S.busy)
  for i=1,n do
   local r=randomDir() r.Z=math.abs(r.Z) local e,off=T[(i-1)%math.max(#T,1)+1],along({X=0,Y=0,Z=0},r,120000+60000*math.random())
@@ -348,9 +379,10 @@ end
 local function sphereSlug(a)
  refresh() local from=vec(a:K2_GetActorLocation()) local q=S.firing if not q or q.t~=S.now or q.n>=5 or len(sub(q.at,from))>5000 then q={t=S.now,at=from,n=0} S.firing=q end q.n=q.n+1   -- which of its sphere's five it is
  local d if not S.od and q.n<=2 then d=vec(a:GetActorForwardVector()) else
- local L={} for _,e in ipairs(S.list) do if alive(e) then local d=len(sub(where(e),from)) if d<500000 and d>2000 then L[#L+1]={e=e,d=d*(0.6+0.8*math.random())} end end end
- table.sort(L,function(p,q) return p.d<q.d end) for i,x in ipairs(L) do L[i]=x.e end local c=current() for i,e in ipairs(L) do if e==c then table.remove(L,i) table.insert(L,q.n<=(S.od and 3 or 4) and 1 or #L+1,e) break end end local best=share(L,from,CFG.slug_damage*scale())
- d=best and unit(sub(lead(from,where(best),best.v,SLUG_SPEED),from)) or randomDir() a:K2_SetActorRotation(rot(d),true) end
+ local c=current() local sky=c and flies(c) local first=q.n<=(S.od and 3 or 4) local L,near={},{} for _,e in ipairs(S.list) do if alive(e) then local d=len(sub(where(e),from)) if d<500000 and d>2000 then
+  table.insert(L,e==c and first and 1 or #L+1,e) near[e]=(0.7+0.6*math.random())*(e==c and (first and 2 or 0.01) or sky and not flies(e) and 0.1 or 1) end end end   -- with an aircraft selected, ground units come after the aircraft near it
+ local best=share(L,from,CFG.slug_damage*scale(),nil,near)
+ d=best and unit(sub(meet(best,from,SLUG_SPEED),from)) or randomDir() a:K2_SetActorRotation(rot(d),true) end
  noTrace(a)
  later(0,function() if valid(a) then a.PenetrateImmunity=pierces(vec(a:K2_GetActorLocation()),d) a.g_BaseDamage=CFG.slug_damage*scale() a.g_Team=S.pawn.g_Team a.g_Owner=S.unit end end)   -- a tick later: the sphere writes its own side (the enemy's) and damage after this call
  S.count.sphereSlugs=S.count.sphereSlugs+1 trail(from,d,a) if S.od then S.od.splitSlug(S,a,from,true) end
@@ -389,7 +421,7 @@ local FLARES=0
 local function byPhase(v) return type(v)=='table' and v[math.min(S.phase,#v)] or v end   -- a setting with one value per phase
 -- The boss's flares: 30 in ten rows, one along his course and one 45 degrees to each side. The game's own drop, which turns the missiles away, has made the middle ones of the first two rows; these only fly.
 local function fan()
- for i=0,9 do later(i*0.1,function() local p=S.pawn local at,f,r=vec(p:K2_GetActorLocation()),vec(p:GetActorForwardVector()),vec(p:GetActorRightVector()) at=along(at,f,-1155)
+ for i=0,9 do later(i*0.1,function() local p=S.pawn local at,f,r=vec(p:K2_GetActorLocation()),nose(),vec(p.ThirdPersonModel:GetRightVector()) at=along(at,f,-1155)
   for _,a in ipairs(i<2 and {-45,45} or {0,-45,45}) do local k=math.rad(a+4*math.random()-2) local d=along(along({X=0,Y=0,Z=0},f,math.cos(k)),r,math.sin(k))
    spawn(i==0 and 'flare' or 'dimFlare',at,rot(d),1):ObtainOwner(S.unit,a==0 and 0.95 or 0.5) end end) end
 end
@@ -474,27 +506,19 @@ local function smoke()                    -- the boss's two smoke trails of phas
  for _,v in ipairs{{-900,-180,0.4},{-900,180,0.6}} do gs:SpawnEmitterAttached(fx,m,FName('None'),{X=v[1],Y=v[2],Z=-250},{Pitch=0,Yaw=0,Roll=0},{X=v[3],Y=v[3],Z=v[3]},0,false,0,true) end
  if valid(S.pawn.Contrail) then S.pawn.Contrail:SetVisibility(false,false) end   -- like him it draws no white contrails any more, high up
 end
--- Visible phases: lights on the fin tips, the colour and length of the afterburner flame, a glow on the tail and one in the cockpit.
-local TIPS={{-1017,411,280,{0,0.09,0.1,0.11},0.09},{-1017,-411,280,{0,0.09,0.1,0.11},0.09}}   -- place, size by phase: the colour shows the phase, a larger light would draw the eye away from the fight. The wing tips have the aircraft's own navigation lights
-local GLOW={{R=1,G=0.8,B=0.6,A=1},{R=1,G=0.31,B=0,A=1},{R=1,G=0.1,B=0,A=1},{R=1,G=0,B=0.05,A=1}}
+-- Visible phases: the colour and length of the afterburner flame, a glow on the tail and one in the cockpit.
+local TIPS={{-1017,411,280},{-1017,-411,280}}          -- the fin tips, where a phase change bursts into light
 local FLAME={{R=1,G=0.4,B=0.03,A=1},{R=0.9,G=0.12,B=0,A=1},{R=1,G=0.03,B=0.02,A=1},{R=1,G=0,B=0.05,A=1}}
 local LONG={{1,1},{1.25,1},{1.6,1.05},{2,1.15}}          -- length and width of the flame against the game's own
 local LAMP={{R=6,G=6,B=6,A=1},{R=6,G=6,B=6,A=1},{R=25,G=3,B=1,A=1},{R=60,G=1,B=1,A=1}}   -- the small lamps beside the engines
 local SHINE={{R=1,G=0.35,B=0.03,A=1},{R=1,G=0.35,B=0.03,A=1},{R=1,G=0.1,B=0.01,A=1},{R=1,G=0.01,B=0.02,A=1}}
 local LIGHTS={{-900,0,500,2000,{0,120000,260000,450000}},{700,0,60,300,{0,700,1300,2000}}}   -- place, reach, brightness by phase
--- A flash carries a lens flare that ignores the actor's scale: size is its share of the screen (the game's own is 0.5).
-local function glow(a,size)
- local f=a.ChildActor.ChildActor if not valid(f) then return end local e=f.LensFlare.Elements[1] e.BaseSizeX=size e.BaseSizeY=size f.LensFlare:SetHiddenInGame(true,false) f.LensFlare:SetHiddenInGame(false,false)
- f.MaterialInstance:SetVectorParameterValue(FName('AnamorphicColor_01'),GLOW[math.min(S.phase,4)])
-end
 local function look()
  if not CFG.phase_look then return end
  local new=S.lookPhase~=S.phase S.lookPhase=S.phase
- for i,v in ipairs(TIPS) do local size=has('sentinels') and S.phase==1 and v[5] or v[4][math.min(S.phase,4)]   -- v[5]: Overdrive's sentinels fire from the fin tips in phase 1 already
-  if size>0 then local a,made=S.tips[i]
-   if not valid(a) then a,made=flash(vec(S.pawn:K2_GetActorLocation()),0.1,1e6,S.pawn.ThirdPersonModel),true a:K2_SetActorRelativeLocation({X=v[1],Y=v[2],Z=v[3]},false,{},true) S.tips[i]=a end
-   if new or made then glow(a,size) end a:SetLifeSpan(3)
-  end
+ for i,v in ipairs(TIPS) do local a=S.tips[i]
+  if not valid(a) then a=flash(vec(S.pawn:K2_GetActorLocation()),0.1,1e6,S.pawn.ThirdPersonModel) a:K2_SetActorRelativeLocation({X=v[1],Y=v[2],Z=v[3]},false,{},true) S.tips[i]=a   -- it begins with the burst: hidden here, shown by show()
+   a.ParticleSystem:SetHiddenInGame(true,false) local f=a.ChildActor.ChildActor if valid(f) then f.LensFlare:SetHiddenInGame(true,false) end end a:SetLifeSpan(3)
  end
  for i,v in ipairs(LIGHTS) do local n=math.min(S.phase,4) local bright=v[5][n]
   if bright>0 then local a,made=S.lights[i]
@@ -561,18 +585,19 @@ local function settle()                    -- a reload that allReady() or bothRe
  for k=1,math.min(4,S.pawn.w_WeaponInventory:GetArrayNum()) do local row=S.pawn.w_WeaponInventory[k] local r=row[F.reloading] if r<0 then row[F.loaded]=row[F.loaded]+r row[F.reloading]=0 end
   if r==0 and row[F.loaded]<1 and row[F.ammo]>0 then for _,q in ipairs(slots()) do if q[1]==k and not q[3].WeaponFired then row[F.loaded]=1 end end end end   -- a reload that began with no shots left ends without counting
 end
-local function show(size)                 -- vapour, a wider view and, with a size, a flash
- if not CFG.phase_look then return end if size then flash(vec(S.pawn:K2_GetActorLocation()),size,2,S.pawn.RootComponent) end
+local function show()                     -- vapour, a wider view and a burst of light at the fin tips
+ if not CFG.phase_look then return end for _,a in pairs(S.tips) do if valid(a) then a.ParticleSystem:SetHiddenInGame(false,false) a.ParticleSystem:Activate(true) end end
+ local at=S.now S.burst=at later(0.6,function() if S.burst==at then for _,a in pairs(S.tips) do if valid(a) then a.ParticleSystem:Deactivate() end end end end)   -- by itself it would cover both sides of the view for over 2 s. Only the newest burst is ended
  guard('phase show',function() if valid(S.pawn.Sonicboom) then S.pawn.Sonicboom:Activate(true) end kick() end)
 end
 local function explode()                   -- on the airframe, as on the boss's: below and behind the pilot, so that the view stays clear
- local p=S.pawn local at=along(along(vec(p:K2_GetActorLocation()),vec(p:GetActorForwardVector()),-900+600*math.random()),vec(p:GetActorRightVector()),1000*math.random()-500)
+ local p=S.pawn local at=along(along(vec(p:K2_GetActorLocation()),nose(),-900+600*math.random()),vec(p.ThirdPersonModel:GetRightVector()),1000*math.random()-500)
  if CFG.phase_look then obj('/Script/Engine.Default__GameplayStatics'):SpawnEmitterAtLocation(p,obj(PATH.explosion),at,{Pitch=0,Yaw=0,Roll=0},{X=1,Y=1,Z=1},true,0,true) end
  if CFG.sound_volume>0 then local a=spawn('explosionSound',at,{Pitch=0,Yaw=0,Roll=0},1) for _,c in ipairs{'DeepExplosion','Audio'} do a[c]:SetVolumeMultiplier(a[c].VolumeMultiplier*CFG.sound_volume) end end
 end
 local function nextPhase(given)            -- given: by the key, not by losing the bar. In Overdrive a bar that is given up early buys more
  local bonus=given and S.od and S.hp>S.full*CFG.overdrive.trade_bar
- beginPhase(S.phase+1) if S.phase==2 and not S.od then if type(CFG.missile_ammo)=='table' and not CFG.unlock_all_weapons then S.armed={} end rearm() bothReady() end S.nextArm=0 show(S.od and (has('shock_wave') and 3 or 6))
+ beginPhase(S.phase+1) if S.phase==2 and not S.od then if type(CFG.missile_ammo)=='table' and not CFG.unlock_all_weapons then S.armed={} end rearm() bothReady() end S.nextArm=0 show()
  if S.od then S.ready={sphere=S.now,railsphere=S.now} local r=S.pawn.ModuleReady S.pawn:SpawnFlares() S.pawn.ModuleReady=r guard('flares',fan) end
  if S.phase==#CFG.phase_health then later(0.4,smoke) sound('bang',2,1) for _,t in ipairs{0.2,0.4,0.5} do later(t,explode) end else later(0,explode) end
  if S.od then S.od.shock=bonus and 'strong' or true end if bonus then allReady() sound('charge',1,1) end
@@ -580,7 +605,7 @@ end
 
 ---------------------------------------------------------------- flight set-up and tear-down
 local function lineUp() rearm() look() livery() end   -- twice a second
-local OD=dofile((CRIMSON_DIR or dir)..'overdrive.lua'){cfg=CFG,path=PATH,slugSpeed=SLUG_SPEED,log=log,guard=guard,valid=valid,vec=vec,sub=sub,along=along,dot=dot,len=len,unit=unit,rot=rot,randomDir=randomDir,lead=lead,
+local OD=dofile((CRIMSON_DIR or dir)..'overdrive.lua'){cfg=CFG,path=PATH,slugSpeed=SLUG_SPEED,log=log,guard=guard,valid=valid,vec=vec,sub=sub,along=along,dot=dot,len=len,unit=unit,rot=rot,randomDir=randomDir,lead=lead,meet=meet,
  spawn=spawn,refresh=refresh,alive=alive,where=where,off=off,pass=pass,pierces=pierces,fix=fix,place=place,current=current,inFront=inFront,hurt=hurt,later=later,slug=slug,shell=shell,noTrace=noTrace,flash=flash,sound=sound,burst=burst,steer=steer,haste=haste,show=show,text=text,about=about,fields=F,has=has,fourthWeapon=fourthWeapon,orbs=orbs,oneLauncher=oneLauncher,launches=launches,takeAway=takeAway,sphereRadius=sphereRadius}
 local function setup(p,u,me)
  S={beam=CRIMSON.beam,pawn=p,unit=u,key=p:GetAddress(),name=me,now=p:GetGameTimeSinceCreation(),nextScan=0,list={},hulls={},by={},jobs={},shots={},taken={},tips={},lights={},flame={},spheres={},missiles={},hung={},late={},armed={},trails={},trailAt=0,wasReady=false,busy=0,far=0,guard=0,nextArm=0,flareAt=0,nextSphere='sphere',ready={sphere=0,railsphere=0},
