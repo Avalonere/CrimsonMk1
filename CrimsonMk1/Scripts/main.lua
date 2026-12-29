@@ -6,7 +6,8 @@ local CFG=dofile((CRIMSON_DIR or dir)..'config.lua')
 do -- a config.lua from an earlier version lacks the newer settings: take those from defaults.lua, the packaged copy of config.lua
  local D=dofile((CRIMSON_DIR or dir)..'defaults.lua') if type(CFG.overdrive)~='table' then CFG.overdrive={} end for _,q in ipairs{{CFG,D},{CFG.overdrive,D.overdrive}} do for k,v in pairs(q[2]) do local x=q[1][k] if x==nil or type(x)=='table' and next(x)==nil and not k:find('_keys$') then q[1][k]=v end end end   -- {} means no keys, but nothing for any other setting
  for _,q in ipairs{{CFG,D},{CFG.overdrive,D.overdrive}} do for k,v in pairs(q[2]) do local x,t=q[1][k],type(v) if (t=='number' or t=='table') and k~='overdrive' and not k:find('_keys$') then   -- a setting made of numbers: false counts as 0, anything else that is no number as if it were missing; the same for each number of a list
-  if x==false then q[1][k]=0 elseif type(x)=='table' and #x>0 and (t=='table' or k=='missile_count') then local w=t=='table' and v or {v} for i=1,#x do if x[i]==false then x[i]=0 elseif type(x[i])~='number' then x[i]=w[math.min(i,#w)] end end elseif type(x)~='number' then q[1][k]=v end end end end
+  if x==false then q[1][k]=0 elseif type(x)=='table' and #x>0 and (t=='table' or k=='missile_count') then local w=t=='table' and v or {v} for i=1,#x do if x[i]==false then x[i]=0 elseif type(x[i])~='number' then x[i]=w[math.min(i,#w)] end end elseif type(x)~='number' then q[1][k]=v end
+  local function sane(n) return type(n)=='number' and (n~=n and 0 or math.max(-1e9,math.min(1e9,n))) or n end x=q[1][k] if type(x)=='table' then for i=1,#x do x[i]=sane(x[i]) end else q[1][k]=sane(x) end end end end   -- math.huge, say for endless safety, would stop the HUD, which cannot write such a number
  for k,v in pairs(D) do if k:find('_keys$') then local x=CFG[k] if type(x)~='table' then x=type(x)=='string' and {x} or x==false and {} or v end for _,n in ipairs(x) do if type(n)~='string' then x=v break end end CFG[k]=x end end   -- 'K' without braces, or false for none; a number is no key's name
  if type(CFG.phase_health)=='number' then local h=CFG.phase_health CFG.phase_health={h,h,h,h} end for i=1,#CFG.phase_health do CFG.phase_health[i]=math.max(1,CFG.phase_health[i]) end   -- a bar of 0 has no percentage to show
  if not ({boss=true,overdrive=true,stock=true})[CFG.start_mode] then CFG.start_mode=D.start_mode end
@@ -55,7 +56,7 @@ local SPHERE_ARM=4                        -- seconds a sphere travels before it 
 local RAIL_ARM=5                        -- the same for a railgun sphere, which then fires within two seconds
 local SPHERE_LIFE=10.5                    -- seconds until the game removes a burst sphere; it shrinks during the last four
 local RANGE=900000                        -- the BML-U's stock lock-on range
-local LISTED do local o=CFG.overdrive LISTED=math.max(RANGE*1.3,(math.max(o.beam_range,o.gun_range,o.overload_range+o.overload_arc,o.sentinel_range,o.overload_sentinel_range,o.strike_range)+100)*100) end   -- enemies farther away than this are left out while no weapon needs them
+local LISTED do local o=CFG.overdrive LISTED=math.max(RANGE*1.3,(math.max(o.beam_range,o.gun_range,o.overload_range+o.overload_arc,o.sentinel_range,o.overload_sentinel_range,o.strike_range,o.shock_damage_radius,o.trade_shock_radius,o.flak_radius)+100)*100) end   -- enemies farther away than this are left out while no weapon needs them
 
 ---------------------------------------------------------------- maths
 local function vec(v) return {X=v.X,Y=v.Y,Z=v.Z} end
@@ -135,8 +136,8 @@ local function refresh(force)
  table.sort(list,function(a,b) return a.d<b.d end) S.list,S.hulls,S.by=list,hulls,by
 end
 local function track()                    -- the game moves units by script, so speed comes from position differences
- for _,L in ipairs{S.list,S.hulls} do for _,e in ipairs(L) do if valid(e.a) then
-  local p=vec(e.a:K2_GetActorLocation()) local dt=S.now-e.t
+ local here=vec(S.pawn:K2_GetActorLocation()) for _,L in ipairs{S.list,S.hulls} do for _,e in ipairs(L) do if valid(e.a) then
+  local p=vec(e.a:K2_GetActorLocation()) local dt=S.now-e.t e.d=len(sub(p,here))
   if dt>0.09 then local v={X=(p.X-e.p.X)/dt,Y=(p.Y-e.p.Y)/dt,Z=(p.Z-e.p.Z)/dt} if len(v)<150000 then local g=sub(v,e.v) local l=len(g)/dt local o=e.g or {X=0,Y=0,Z=0} e.g=dt<0.3 and l<60000 and {X=(o.X+g.X/dt)/2,Y=(o.Y+g.Y/dt)/2,Z=(o.Z+g.Z/dt)/2} or nil e.v=v else e.g=nil end e.p,e.t=p,S.now end e.now=p
  end end end
 end
@@ -279,9 +280,10 @@ end
 -- within metres of a fighter without touching it; the fuse explodes them at their closest point.
 local function missileDamage() return S.od and CFG.overdrive.missile_damage or CFG.missile_damage*CFG.damage_scale end
 local MISSILE_HITS=0.8                    -- share of the missiles that are expected to hit
-local MISSILE_LOCK=450000                 -- lock-on range of the slot
+local MISSILE_LOCK=900000                 -- lock-on range of the slot, as long as the stock BML-U's
+local MISSILE_LIFE=14                     -- seconds; the boss's own burn out after 8, which would not reach that far
 local MISSILE_TOP=111111                  -- a missile's top speed; the game's own number for it goes on rising
-local function missileReach() return math.max(300000,math.min(750000,333000+182000*math.log(0.077/(S.step or 0.02)))) end   -- how far one flies in its 8 s. It gains speed with every frame: 3.3 km at 13 frames per second, 5.3 at 37, 6.5 at 72
+local function missileReach() return math.max(550000,math.min(1400000,606500+460000*math.log(0.0887/(S.step or 0.02)))) end   -- how far one flies in that time. It gains speed with every frame: 6.1 km at 11 frames per second, 10.3 at 24, 13.1 at 50
 -- A target gets missiles until those expected to hit would destroy it, then the next target gets them:
 -- the locked ones first, then the selected one, then those nearest the nose. Once every target has enough, the rest go to the least covered one.
 local function assign(m,L)
@@ -289,8 +291,8 @@ local function assign(m,L)
  local best,bs for _,e in ipairs(L) do local s=(due[e] or 0)*missileDamage()*MISSILE_HITS/e.a.g_Health if s<1 then best=e break end if not bs or s<bs then best,bs=e,s end end
  m.e,m.rel,m.gap,m.f=best,nil,nil,nil if best then m.a.t_Target=best.u m.a.t_TargetAvail=true end return best
 end
-local function reachable(L)               -- those a missile can catch before it burns out after 8 s; if there are none, all
- local o,far=vec(S.pawn:K2_GetActorLocation()),missileReach() local R={} for _,e in ipairs(L) do if len(sub(along(where(e),e.v,8),o))<far then R[#R+1]=e end end return #R>0 and R or L
+local function reachable(L)               -- those a missile can catch before it burns out; if there are none, all
+ local o,far=vec(S.pawn:K2_GetActorLocation()),missileReach() local R={} for _,e in ipairs(L) do if len(sub(along(where(e),e.v,MISSILE_LIFE),o))<far then R[#R+1]=e end end return #R>0 and R or L
 end
 -- The units with a red box on the HUD get theirs before all others. The game empties their list at the first missile, so the salvo keeps it.
 local function locked(L)
@@ -298,8 +300,8 @@ local function locked(L)
  local R,had={},{} for _,Q in ipairs{S.locks,L} do for _,e in ipairs(Q) do if alive(e) and not had[e.u:GetAddress()] then had[e.u:GetAddress()]=true R[#R+1]=e end end end return R
 end
 local function missileStart(a)
- refresh() S.busy=math.max(S.busy,S.now+12) a.g_BaseDamage=0 a:SetLifeSpan(45)   -- its smoke stays in the air for half a minute after the flight. The script deals the damage; with both, a missile that touches its target would hit twice
- local m={a=a,t=S.now,stop=S.now+10,look=0,weave={4+3*math.random(),6.28*math.random(),4+3*math.random(),6.28*math.random()}} S.missiles[#S.missiles+1]=m
+ refresh() S.busy=math.max(S.busy,S.now+MISSILE_LIFE+4) S.far=math.max(S.far,S.busy) a.g_BaseDamage=0 a.MissileLifetime=MISSILE_LIFE a:SetLifeSpan(45)   -- its smoke stays in the air for half a minute after the flight. The script deals the damage; with both, a missile that touches its target would hit twice
+ local m={a=a,t=S.now,stop=S.now+MISSILE_LIFE+2,look=0,weave={4+3*math.random(),6.28*math.random(),4+3*math.random(),6.28*math.random()}} S.missiles[#S.missiles+1]=m
  assign(m,reachable(locked(inFront(300,45))))
 end
 local function retarget(m)                -- the target is gone: take another one the missile can still turn to
@@ -574,7 +576,7 @@ local function readySlot(k)                -- ends the running reloads of one sl
   else n=n-1 row[F.loaded]=row[F.loaded]+1 row[F.reloading]=row[F.reloading]-1 load(w) end end)
 end
 local function allReady()                  -- every weapon, both sphere types, the sentinels and the flares: the reloads that are running end at once
- if S.od then guard('launch',S.od.launch,S) for _,q in ipairs(S.od.guns) do q.guard,q.fire=S.now,math.min(q.fire,S.now) end end   -- a missile that has left in this tick is taken over before its pylon gets a new one
+ if S.od then guard('launch',S.od.launch,S) S.od.gap=S.now for _,q in ipairs(S.od.guns) do q.guard,q.fire=S.now,math.min(q.fire,S.now) end end   -- a missile that has left in this tick is taken over before its pylon gets a new one
  for k=1,math.min(4,S.pawn.w_WeaponInventory:GetArrayNum()) do readySlot(k) end
  S.ready={sphere=S.now,railsphere=S.now} S.flareAt=S.now S.moduleAt=nil if S.pawn.g_SelectedModule==FLARES then S.pawn.ModuleReady=true S.wasReady=true end
 end
@@ -611,7 +613,7 @@ end
 ---------------------------------------------------------------- flight set-up and tear-down
 local function lineUp() rearm() look() livery() end   -- twice a second
 local OD=dofile((CRIMSON_DIR or dir)..'overdrive.lua'){cfg=CFG,path=PATH,slugSpeed=SLUG_SPEED,log=log,guard=guard,valid=valid,vec=vec,sub=sub,along=along,dot=dot,len=len,unit=unit,rot=rot,randomDir=randomDir,lead=lead,meet=meet,
- spawn=spawn,refresh=refresh,alive=alive,where=where,off=off,pass=pass,pierces=pierces,fix=fix,place=place,current=current,inFront=inFront,hurt=hurt,later=later,slug=slug,shell=shell,noTrace=noTrace,flash=flash,sound=sound,burst=burst,steer=steer,haste=haste,show=show,text=text,about=about,fields=F,has=has,fourthWeapon=fourthWeapon,orbs=orbs,oneLauncher=oneLauncher,launches=launches,takeAway=takeAway,sphereRadius=sphereRadius}
+ spawn=spawn,refresh=refresh,alive=alive,where=where,off=off,hull=hull,pass=pass,pierces=pierces,fix=fix,place=place,current=current,inFront=inFront,hurt=hurt,later=later,slug=slug,shell=shell,noTrace=noTrace,flash=flash,sound=sound,burst=burst,steer=steer,haste=haste,show=show,text=text,about=about,fields=F,has=has,fourthWeapon=fourthWeapon,orbs=orbs,oneLauncher=oneLauncher,launches=launches,takeAway=takeAway,sphereRadius=sphereRadius}
 local function setup(p,u,me)
  S={beam=CRIMSON.beam,pawn=p,unit=u,key=p:GetAddress(),name=me,now=p:GetGameTimeSinceCreation(),nextScan=0,list={},hulls={},by={},jobs={},shots={},taken={},tips={},lights={},flame={},spheres={},missiles={},hung={},late={},armed={},trails={},trailAt=0,wasReady=false,busy=0,far=0,guard=0,nextArm=0,flareAt=0,nextSphere='sphere',ready={sphere=0,railsphere=0},
   due=function(t,period) return (S.now-t<period and t or S.now)+period end,   -- when a repeated action is due again: counted from the last due time, so that its rate does not depend on the frame rate
@@ -745,6 +747,8 @@ end
 
 ---------------------------------------------------------------- HUD: the fourth slot, the phase above the health bar and a line with the extra weapons
 local function put(t,s) if valid(t) and t:GetText():ToString()~=s then t:SetText(text(s)) end end
+local LABEL={boss='CRMSN',overdrive='OVDRV',stock='STOCK'}
+do                                        -- a block of its own: Lua allows 200 local names at a time
 local function wait(kind) if COUNT[kind]==0 then return '-' end local t=S.ready[kind]-S.now return t>0 and tostring(math.ceil(t)) or 'OK' end
 local function line(ui,name,size,x,y,s,c,left)  -- a text of our own in the weapon panel: its right end, or with left=0 its left end, is at x,y from the lower right corner
  local pan=ui.WeaponName4:GetParent() local n=pan:GetChildrenCount() local t for i=n-1,0,-1 do local o=pan:GetChildAt(i) if o:GetFName():ToString()==name then t=o break end end
@@ -763,11 +767,20 @@ local function cockpit(ui)
  end
  h:SetVisibility(1) t:SetVisibility(0) put(t,string.format('%d',math.ceil(100*S.hp/S.full))) t:SetColorAndOpacity(h.ColorAndOpacity)
 end
+-- Which weapons without a lock-on have an enemy in reach: the spheres and the railgun burst. Their entries on the HUD are dim when there is none. rail: the slot of the burst
+local function reaches()
+ if S.reach and S.now<S.reachAt then return S.reach end S.reachAt=S.now+0.5 local r={} S.reach=r if not unlocked(2) then return r end
+ refresh() for _,q in ipairs(slots()) do if q[2]=='rail' then r.rail=q[1] end end
+ r.orb=#inFront(1,60)>0 r.slug=#inFront(1,25,SLUG_REACH,true)>0 or aimHull(vec(S.pawn:K2_GetActorLocation()),nose())~=nil return r
+end
+local function faint(ui,k,on)              -- the entry of slot k, and the large one of the selected weapon when that is the same
+ local name=k and ui['WeaponName'..k]:GetText():ToString() local main=on and ui.MainWeaponIndicator:GetText():ToString()==name
+ for i=1,4 do local a=on and i==k and 0.35 or 1 ui['WeaponName'..i]:SetRenderOpacity(a) ui['Ammo'..i]:SetRenderOpacity(a) end for _,n in ipairs{'MainWeaponIndicator','MainAmmoIndicator'} do ui[n]:SetRenderOpacity(main and 0.35 or 1) end
+end
 local cockpits=false                      -- true while first-person HUDs show the mod's text
-local WHITE={R=1,G=0.9,B=0.78,A=1}
+local WHITE,DIM={R=1,G=0.9,B=0.78,A=1},{R=1,G=0.9,B=0.78,A=0.35}
 local COLOR={WHITE,{R=1,G=0.6,B=0.05,A=1},{R=1,G=0.2,B=0.01,A=1},{R=1,G=0.01,B=0.04,A=1}}
 local function hint(name) for _,k in ipairs(CFG[name]) do if #k<=2 then return '['..k..'] ' end end return '' end   -- the first of an action's keys that is short enough to show
-local LABEL={boss='CRMSN',overdrive='OVDRV',stock='STOCK'}
 local borrowed={}                         -- widget name -> the game's own text of the module label while the mod uses that label
 loop(250,function() guard('hud',function()
  local on=CRIMSON.notice and os.clock()<CRIMSON.notice
@@ -778,18 +791,20 @@ loop(250,function() guard('hud',function()
   if S then
    -- the extra line: every entry begins at a place of its own, so that none moves when another one's number changes
    local od,orbs=S.od,unlocked(3) local nextOne=not has('eubm') and S.fourth and nextKind()   -- marked with >: the one that slot 4 fires next
-   local function entry(name,x,s,mark) line(ui,'CrimsonMk1'..name,15,x,34,s,WHITE,0) if mark~=nil then line(ui,'CrimsonMk1'..name..'Next',15,x-2,34,mark and '>' or '',WHITE) end end
+   local r=reaches()
+   local function entry(name,x,s,mark,dim) line(ui,'CrimsonMk1'..name,15,x,34,s,dim and DIM or WHITE,0) if mark~=nil then line(ui,'CrimsonMk1'..name..'Next',15,x-2,34,mark and '>' or '',dim and DIM or WHITE) end end
    local k=hint('next_phase_keys') local change=#CFG.next_phase_keys>0 and S.phase<#CFG.phase_health and k..'PHASE '..S.phase+1 or ''
    local last=S.phase==#CFG.phase_health and has('overload') and #CFG.next_phase_keys>0 local safe=S.guard-S.now local free=safe<=0 and change=='' and not last and not has('beam') and 175 or 0   -- the other entries move to the right end in a phase that has nothing for the key, once the seconds without damage are over
    entry('Key',-128,od and od.empty and string.format('BEAM %d/20',math.floor(od.charge*100)) or safe>0 and string.format('SAFE %d',math.ceil(safe)) or od and (od.offer and (k~='' and k..'OVERLOAD' or 'OVERLOAD OK') or od.wait and string.format('OVERLOAD %d',math.ceil(od.wait)) or od.canEnd and (k~='' and k..'END' or 'END')) or change)
-   for i,q in ipairs{{'sphere','sphere_keys','C-ORB '},{'railsphere','rail_sphere_keys','R-ORB '}} do local on=orbs and (nextOne or #CFG[q[2]]>0) entry(q[1],(i==1 and -602 or -437)+free,on and hint(q[2])..q[3]..wait(q[1]) or '',on and nextOne==q[1] and COUNT[q[1]]>0) end
+   for i,q in ipairs{{'sphere','sphere_keys','C-ORB '},{'railsphere','rail_sphere_keys','R-ORB '}} do local on=orbs and (nextOne or #CFG[q[2]]>0) entry(q[1],(i==1 and -602 or -437)+free,on and hint(q[2])..q[3]..wait(q[1]) or '',on and nextOne==q[1] and COUNT[q[1]]>0,not r.orb) end
+   faint(ui,r.rail,not r.slug)
    entry('Module',-272+free,#CFG.second_module_keys>0 and hint('second_module_keys')..(S.pawn.g_SelectedModule==FLARES and (S.armed2 and 'AOA ON' or 'AOA') or 'FLR '..(flares>0 and math.ceil(flares) or 'OK')) or '')   -- the module on the second key
    line(ui,'CrimsonMk1Phase',16,-236,-47,S.od and S.od.over and 'OVERLOAD' or 'PHASE '..S.phase,COLOR[math.min(S.phase,4)])
    if has('orbital_strike') then put(ui.WeaponName1,'ORS') end if S.fourth then put(ui.WeaponName4,has('eubm') and 'EUBM' or 'ORB') end
    put(ui.HealthPercentage,string.format('%d',math.ceil(100*S.hp/S.full))) local low=S.hp<=0.3*S.full
    ui.HealthBarIndicator:SetPercent(S.hp/S.full) ui.HealthBarIndicator:SetFillColorAndOpacity({R=1,G=low and 0.11 or 1,B=low and 0.1 or 1,A=1})
    for i in pairs(S.armed) do put(ui['Ammo'..i],string.format('%d',S.pawn.w_WeaponInventory[i][F.ammo])) end
-  end
+  elseif cockpits then faint(ui) end
   local k=ui:GetFullName() local was=borrowed[k]
   if on then own[k]=was or ui.TextBlock_157:GetText():ToString()
    put(ui.TextBlock_157,'NEXT: '..LABEL[CRIMSON.mode]) ui.CooldownIndicator:SetVisibility(2)
@@ -798,6 +813,7 @@ loop(250,function() guard('hud',function()
  if S or cockpits then cockpits=S~=nil for _,ui in ipairs(FindAllOf('UI_HUDOverall_C') or {}) do if valid(ui) then cockpit(ui) end end end
  borrowed=own
 end) end)
+end
 -- The hangar shows the mode in the line under the aircraft's name, and for Overdrive a third module: beam and sentinels, with the flares on the module key.
 -- The game knows two modules, 0 and 1. The third button carries number 2. The page keeps the number of the button pressed last: after a 2 the game is given the flares, and the 2 is put back, so that it stands there until another button is pressed.
 local HANGAR={boss='CRIMSON',overdrive='OVERDRIVE',stock='Prototype'}

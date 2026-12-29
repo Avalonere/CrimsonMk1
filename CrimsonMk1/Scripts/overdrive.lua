@@ -174,12 +174,14 @@ end
 local function launchTick(s) if CFG.orbital_strike then X.launches(1,function(m) standardMissile(s,m) end) end if CFG.eubm and s.fourth then X.launches(4,function(m) nuke(s,m) end) end end
 
 ---------------------------------------------------------------- gun and beam: which enemy they bend to
-local function aim(s,from,f,far,cone,at)  -- the one nearest to the nose f within `cone` degrees and `far` metres. at(e): where to point for it
+local function angle(a,b) return math.acos(math.max(-1,math.min(1,dot(unit(a),b)))) end
+local function aim(s,from,f,far,cone,at,peek)  -- the one nearest to the nose f within `cone` degrees and `far` metres. at(e): where to point for it; peek: only a look, which leaves the target that is held as it is
  local o=s.od local best,bd,d cone=math.rad(cone) local keep=s.now-(o.aimed or -9)<0.3 and o.aim
- for _,e in ipairs(s.list) do if alive(e) then local v=sub(where(e),from) local a=len(v)<far*100 and math.acos(math.max(-1,math.min(1,dot(unit(v),f)))) or 9
-  local w=v if at and a<cone*4 then w=sub(at(e),from) a=math.min(a,math.acos(math.max(-1,math.min(1,dot(unit(w),f))))) end
-  if a<cone then if e==keep then a=a-math.rad(CFG.beam_hold) end if not bd or a<bd then best,bd,d=e,a,unit(w) end end end end
- o.aim,o.aimed=best,s.now return best,d     -- the target it burns already wins by beam_hold degrees
+ local sight,circle=s.pawn.Gunsight if at and valid(sight) and sight:IsVisible() then circle=X.current() end   -- the game's lead circle, which the pilot lays over the selected target, is made for the stock shells, which are half as fast: doing so counts as aiming at that target too
+ for _,e in ipairs(s.list) do if alive(e) then local v=sub(where(e),from) if len(v)<far*100 then local a,w=angle(v,f),v
+  if at and (a<cone*4 or e==circle) then w=sub(at(e),from) a=math.min(a,angle(w,f),e==circle and angle(sub(vec(sight:K2_GetComponentLocation()),from),unit(v)) or 9) end
+  if a<cone then if e==keep then a=a-math.rad(CFG.beam_hold) end if not bd or a<bd then best,bd,d=e,a,unit(w) end end end end end
+ if not peek then o.aim,o.aimed=best,s.now end return best,d     -- the target it burns already wins by beam_hold degrees
 end
 
 ---------------------------------------------------------------- gun: without the beam, the game's own shells fly faster and flat, lead the target and come from more barrels
@@ -273,6 +275,21 @@ local function beamTick(s,dt)
  s.pawn.GunAmmo=o.over and math.max(1,math.ceil(100*(s.hp-floorOf(s))/(s.full-floorOf(s)))) or o.empty and 0 or math.ceil(o.charge*100)   -- in an overload: the health that is left for it
 end
 
+---------------------------------------------------------------- the nose symbol of the HUD turns amber while the beam or the gun would hit something: an enemy is within its reach and its few degrees of the nose
+local AMBER={R=9,G=0.2,B=1,A=1}   -- the symbol's picture is green, so its red needs far more than 1
+local function mark(s,on)
+ local o,c=s.od,s.pawn.HorizonWidget if on==(o.mark~=nil) or not valid(c) then return end local ui=c:GetUserWidgetObject() local i=valid(ui) and ui.Image_46 if not i or not valid(i) then return end
+ local q=i.ColorAndOpacity local was=o.mark o.mark=on and {R=q.R,G=q.G,B=q.B,A=q.A} or nil i:SetColorAndOpacity(on and AMBER or was)
+end
+local function markTick(s)
+ local o=s.od if s.now<o.look then return end o.look=s.now+0.1 local beam=X.has('beam') if not o.over and (beam and o.empty or not beam and s.pawn.GunAmmo<=0) then return mark(s,false) end   -- it cannot fire now
+ X.refresh() local far=beam and reach(s) or CFG.gun_range local near=false
+ for _,e in ipairs(s.list) do if e.d<far*130 then near=true break end end if not near then o.look=s.now+0.5 return mark(s,false) end s.busy=math.max(s.busy,s.now+0.6)   -- nobody near: the next look, which scans all units, can wait
+ local p,f=nose(s) local from=along(p,f,beam and 1500 or 0) local hit=aim(s,from,f,far,beam and CFG.beam_assist or CFG.gun_assist,not beam and function(x) return X.meet(x,from,CFG.gun_speed*100) end or nil,true)~=nil
+ if not hit then local r=1500+(beam and 1500*now(s,'beam_width')*(o.over and 1.5 or 1) or 0) for _,e in ipairs(s.list) do if alive(e) and (beam or X.hull(e)) and X.pass(e,from,f,far*100,r)<r then hit=true break end end end   -- straight ahead, without bending: the width of the beam close by, and the sides of a ship
+ mark(s,hit)
+end
+
 ---------------------------------------------------------------- sentinels: beams from the fin tips and wing tips that shoot down missiles and hit close enemies
 local THREAT={AAD_C=true,SR_C=true,XMA_C=true,HISM_C=true,QAAM_C=true,SAAM_C=true,HVSM_C=true,MSSL_C=true}
 function OD.spawned(s,a,n)                -- called for every actor that appears in the mission
@@ -298,7 +315,7 @@ local function sentinelTick(s)
   else local u=m.t_Target if valid(u) and u:GetAddress()==s.unit:GetAddress() then local d=len(sub(vec(m:K2_GetActorLocation()),here)) if d<CFG.sentinel_defence*100 and (not near or d<near.d) then near={m=m,d=d} end end end
  end
  local n,far,reload,defence=X.has('sentinels') and now(s,'sentinel_count') or 0,CFG.sentinel_range,now(s,'sentinel_reload'),now(s,'sentinel_defence_reload') if o.over then far,reload,defence=CFG.overload_sentinel_range,CFG.overload_sentinel_reload,CFG.overload_sentinel_reload end
- n=math.min(n,#o.guns) local turn=o.turn for j=1,n do local i=(turn+j-1)%n+1 local q=o.guns[i]   -- begins with the gun after the one that fired last, so that none waits longer than the others
+ n=math.min(math.floor(n),#o.guns) local turn=o.turn for j=1,n do local i=(turn+j-1)%n+1 local q=o.guns[i]   -- begins with the gun after the one that fired last, so that none waits longer than the others
   if near and s.now>=q.guard then q.guard=s.now+defence local at=vec(near.m:K2_GetActorLocation())
    sentinelBeam(s,q,nil,at) for k,m in ipairs(o.threats) do if m==near.m then table.remove(o.threats,k) break end end near.m.g_BaseDamage=0 near.m:ForceExplosion() s.count.intercepts=s.count.intercepts+1 near=nil
   elseif s.now>=q.fire and s.now>=o.gap then local wait=reload q.e=nil   -- one after the other, not all at once
@@ -361,7 +378,7 @@ local function flakTick(s)
  for i=#o.clouds,1,-1 do local c=o.clouds[i]
   if s.now>c.t then table.remove(o.clouds,i)
   else local at=X.place(c.at)
-   for _,e in ipairs(s.list) do if alive(e) and not c.hit[e.u:GetAddress()] and X.off(e,at)<R then c.hit[e.u:GetAddress()]=true if X.hurt(e,CFG.flak_damage) then s.count.flakHits=s.count.flakHits+1 X.burst(where(e),1) end end end
+   for _,e in ipairs(s.list) do if alive(e) and not c.hit[e.u:GetAddress()] and X.off(e,at,R)<R then c.hit[e.u:GetAddress()]=true if X.hurt(e,CFG.flak_damage) then s.count.flakHits=s.count.flakHits+1 X.burst(where(e),1) end end end
    for k=#o.threats,1,-1 do local m=o.threats[k] if valid(m) and m.s_launched and m.g_Team~=s.pawn.g_Team and len(sub(vec(m:K2_GetActorLocation()),at))<R then table.remove(o.threats,k) m.g_BaseDamage=0 m:ForceExplosion() s.count.intercepts=s.count.intercepts+1 end end
   end
  end
@@ -369,7 +386,7 @@ end
 
 ---------------------------------------------------------------- calls from main.lua
 function OD.start(s)
- s.od={haze={},pulses={},flying={},slugs={},trigger=-9,charge=1,burn=0,threats={},idle={},watch=0,guns={{at={-1017,411,280},fin=true,guard=0,fire=0},{at={-1017,-411,280},fin=true,guard=0,fire=1},{at={-568,925,14},guard=0,fire=0},{at={-568,-925,14},guard=0,fire=0}},gap=0,turn=0,split=0,arc=0,again=0,overload=overload,spark=0,clouds={},rails={},splitSlug=OD.splitSlug,launch=launchTick}
+ s.od={haze={},pulses={},flying={},slugs={},trigger=-9,charge=1,burn=0,threats={},idle={},watch=0,guns={{at={-1017,411,280},fin=true,guard=0,fire=0},{at={-1017,-411,280},fin=true,guard=0,fire=1},{at={-568,925,14},guard=0,fire=0},{at={-568,-925,14},guard=0,fire=0}},gap=0,turn=0,split=0,arc=0,look=0,again=0,overload=overload,spark=0,clouds={},rails={},splitSlug=OD.splitSlug,launch=launchTick}
  for _,k in ipairs{'nukes','nukeHits','strikes','beamHits','intercepts','sentinel','shocked','flakHits','strikeTurns','splitHits','overload','healed','blasted','nukeTurns','splits','shells'} do s.count[k]=0 end
  X.guard('missile list',OD.missiles,s)
  local name,about=X.text('ORS'),X.about('Orbital strike','轨道打击')   -- first, so that a failure here leaves the stock weapon as it was
@@ -377,7 +394,7 @@ function OD.start(s)
  if CFG.eubm then X.guard('EUBM slot',X.fourthWeapon,'EUBM',{ammo=CFG.nuke_count,reload=CFG.nuke_reload,range=CFG.nuke_range}) else X.guard('sphere slot',X.orbs) end   -- before the launcher change: after it, the game puts the missile into slot 3
  if not CFG.orbital_strike then return end X.guard('ORS launcher',X.oneLauncher,'MSSL') local row=s.pawn.w_WeaponInventory[1] row[X.fields.name]=name row[X.fields.about]=about row[X.fields.range]=CFG.strike_range row[X.fields.ammo]=CFG.strike_ammo row[X.fields.reload]=CFG.strike_reload s.armed[1]=true
 end
-function OD.tick(s,dt) X.guard('launch',launchTick,s) X.guard('EUBM',nukeTick,s) X.guard('blast screen',hazeTick,s) X.guard('ORS',strikeTick,s) X.guard('kills',killTick,s) X.guard('overload',overloadTick,s,dt) X.guard('beam',beamTick,s,dt) X.guard('gun',gunTick,s) X.guard('slugs',railTick,s) X.guard('sentinels',sentinelTick,s) X.guard('shock wave',shockTick,s) X.guard('fading',pulseTick,s) X.guard('flak trail',flakTick,s) end
+function OD.tick(s,dt) X.guard('launch',launchTick,s) X.guard('EUBM',nukeTick,s) X.guard('blast screen',hazeTick,s) X.guard('ORS',strikeTick,s) X.guard('kills',killTick,s) X.guard('overload',overloadTick,s,dt) X.guard('beam',beamTick,s,dt) X.guard('gun',gunTick,s) X.guard('slugs',railTick,s) X.guard('nose symbol',markTick,s) X.guard('sentinels',sentinelTick,s) X.guard('shock wave',shockTick,s) X.guard('fading',pulseTick,s) X.guard('flak trail',flakTick,s) end
 -- The aircraft is gone: without the script an EUBM would explode with the game's lasting orange screen and jammer, and a blast's screen would stay.
 function OD.endBlasts(s)
  for _,h in ipairs(s.od.haze) do if valid(h.a) then h.a.PostProcess.bEnabled=false end end
@@ -385,7 +402,7 @@ function OD.endBlasts(s)
  if CFG.eubm and s.fourth and valid(s.pawn) then s.pawn.WeaponArray4:ForEach(function(_,x) local w=x:get() if valid(w) and w.WeaponFired and valid(w.MissileRef) then w.MissileRef:K2_DestroyActor() end end) end   -- one that still falls: it is listed when its engine starts
  s.od.haze,s.od.flying={},{}
 end
-function OD.stop(s) beamOff(s,true) for _,p in ipairs(s.od.pulses) do if valid(p.b) then p.b:K2_DestroyActor() end end s.od.pulses={} if s.od.over and valid(s.pawn) then agile(s,false) X.haste(1) end end
+function OD.stop(s) beamOff(s,true) if valid(s.pawn) then mark(s,false) end for _,p in ipairs(s.od.pulses) do if valid(p.b) then p.b:K2_DestroyActor() end end s.od.pulses={} if s.od.over and valid(s.pawn) then agile(s,false) X.haste(1) end end
 function OD.report(s) local c=s.count return string.format(', EUBM %d (%d hits, %d missiles), strikes %d, shells %d, beam hits %d, sentinels %d shots, %d missiles stopped, %d by shock waves, flak hits %d, split beam hits %d, overload %.0f s, %.0f health for kills',c.nukes,c.nukeHits,c.blasted,c.strikes,c.shells,c.beamHits,c.sentinel,c.intercepts,c.shocked,c.flakHits,c.splitHits,c.overload,c.healed) end
 return OD
 end

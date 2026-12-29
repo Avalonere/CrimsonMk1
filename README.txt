@@ -1,5 +1,5 @@
 CRIMSON MK.I - the final boss's PW-Mk.I, and an Overdrive version
-Version 1.4.3, for Project Wingman 2.1.1A
+Version 1.4.4, for Project Wingman 2.1.1A
 
 Your PW-Mk.I gets the weapons, phases and health of the final boss, or a fan-made loadout that goes further. The mod
 is a UE4SS script. It changes no game files, and it leaves every other aircraft alone.
@@ -50,8 +50,8 @@ CRIMSON WEAPONS
                    Enemies locked on the HUD come first if they are in reach. Each gets as many as should destroy it,
                    allowing for some that miss. The selected target and the next enemies ahead get the rest, also
                    without a lock.
-                   Missiles whose target is gone turn to another one. They lock on up to 4.5 km away and fly for 8 s,
-                   5 km at 30 frames per second and 6 km at 60. 5 s reload, 50 shots in phase 1 and 200 from phase 2.
+                   Missiles whose target is gone turn to another one. They lock on up to 9 km away, like the
+                   stock BML-U, and fly for 14 s. 5 s reload, 50 shots in phase 1 and 200 from phase 2.
   RG               From phase 2. After a second of charging, a burst of 6 railgun slugs that lead your target. 5.3 s
                    reload, 120 shots. Point the nose within 25 degrees of the target, up to 8 km away. The slugs usually
                    spread over several fighters, since one destroys a fighter; a distant one, which is harder to hit,
@@ -77,8 +77,9 @@ CRIMSON WEAPONS
 
 OVERDRIVE WEAPONS (all of them from take-off; the starred ones grow stronger with the phases)
   Gun *            With the flares or the AoA limiter chosen. The game's own shells fly twice as fast and without
-                   drop, and lead an enemy within 3 degrees of the nose and 3 km. Each shot is 2 shells, 3 in phase 2
-                   and 4 from phase 3 on, 5 shots a second.
+                   drop, and lead an enemy within 3 degrees of the nose and 3 km. Aim at the enemy, ahead of it, or
+                   with the game's lead circle: all three work. Each shot is 2 shells, 3 in phase 2 and 4 from
+                   phase 3 on, 5 shots a second.
   Cordium beam *   With that module, in place of the gun. It reaches 4 km and bends up to 5 degrees to a target. It
                    burns for 4 s and recharges in 8 s; the gun's ammunition number shows the charge. Over the last 20
                    it gets narrower. When it is empty, wait: BEAM in the line below the health bar counts up to 20 and
@@ -177,6 +178,11 @@ HUD
                    start one, OVERLOAD and a number that you can in so many seconds, [K] END that you can end it.
                    Two things take the place of [K] for a while: BEAM while the empty beam charges to 20, and SAFE
                    and the seconds without damage that are left after a phase change. K works all the same.
+  In reach?        Three weapons have no lock-on box, so the HUD tells you when an enemy is in reach. RG, C-ORB and
+                   R-ORB are dim while there is none: for the RG within 8 km and 25 degrees of the nose, for the
+                   spheres within 9 km and 60 degrees, or the selected target anywhere within 9 km. They can be fired
+                   all the same. In Overdrive the green nose symbol in the middle turns orange when the beam or the gun
+                   would hit an enemy if you fired now.
   F6 / F7 notice   In flight the module's label shows NEXT: CRMSN (Crimson), OVDRV (Overdrive) or STOCK for 4 s, the
                    version of your next flight.
 

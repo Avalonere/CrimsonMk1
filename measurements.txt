@@ -212,3 +212,10 @@ BML-U volleys at free fighters (35 health) 1.5 km ahead, msi, 120 frames per sec
 BML-U with a turn rate of 45 that rises to 90 when the circle would lead past the target (local PC, half speed, two volleys a run): twelve free fighters 1.5 km ahead lose 6 7 7 6 7 7 (health taken 258 281 269 258 269 269), 800 m ahead 4 5 (164 235); at a constant 45 and 800 m 3 2 (129 82)
 GetClosestPointOnCollision on the collision mesh of ships and airships (dev\lua\hullsurvey, C_M07, C_M15, C_M20): -1, no distance, for Ship_SlavaCollision (cruiser, 13 of the 25 ships) and LCS_R (frigate, 4); a distance for SM_CargoContainer, PT_Boat, SM_SpyShip and the airships SM_AnuraCollision, SM_CR2015Collision, SK_LittoriaCollision
  Overdrive's BML-U at a frigate's bare hull 800 m ahead, hits of 30 counted: with the distance to the centre in place of the missing one 1 to 25, with the distance to the mesh's box 30 30 30 30 (dev\lua\mslpass)
+
+Flight of a micro-missile with MissileLifetime 14, straight, by the length of a step of game time (dev\lua\mslflight): 6065 m at 0.089 s, 8205 at 0.056, 10286 at 0.042, 11972 at 0.022, 13103 at 0.020
+One BML-U volley at free fighters (35 health) 8.35-9 km ahead, msi (dev\lua\crowd, DD=850000), destroyed and health taken: 6 fighters, 20 steps a game second: stock 2 (130), Crimson phase 1 4 (152), the same at 57 steps 4 (152); 12 fighters, 20 steps: Overdrive 12 (420)
+The game's lead circle for the gun, fighter 1.2 km ahead crossing at 278 m/s: 12.8 degrees from the nose, as for shells of 1100 m/s; shown up to about 1.5 km and only while the fighter is within some 10 degrees of the nose (dev\lua\pipper, pipsweep)
+Overdrive's gun, fighter crossing at 165 m/s, 1.2 km away, shots with the circle on the fighter: 1.4.3 aims 19 of 41, now 33 of 34 (dev\lua\circleshot)
+The white contrail (pawn's Contrail) hidden with SetVisibility at the start of phase 4 stays hidden through cockpit, HUD and outside view (dev\lua\contraillog)
+The colour of the nose symbol (HorizonWidget, Image_46.ColorAndOpacity) is not changed by the game during a missile warning (dev\lua\alert)
