@@ -289,6 +289,7 @@ local function missileReach() return math.max(550000,math.min(1400000,606500+460
 local function assign(m,L)
  local due={} for _,o in ipairs(S.missiles) do if o~=m and o.e then due[o.e]=(due[o.e] or 0)+1 end end
  local best,bs for _,e in ipairs(L) do local s=(due[e] or 0)*missileDamage()*MISSILE_HITS/e.a.g_Health if s<1 then best=e break end if not bs or s<bs then best,bs=e,s end end
+ m.aim=nil if best and S.od and not hull(best) then local r=randomDir() local k=100*(CFG.overdrive.missile_scatter or 0)*math.random()^0.5 m.aim={X=r.X*k,Y=r.Y*k,Z=r.Z*k*0.5} end
  m.e,m.rel,m.gap,m.f=best,nil,nil,nil if best then m.a.t_Target=best.u m.a.t_TargetAvail=true end return best
 end
 local function reachable(L)               -- those a missile can catch before it burns out; if there are none, all
@@ -315,9 +316,9 @@ end
 -- the missile's heading itself and turns it towards the point where missile and target would meet, `rate` degrees per second. A micro-missile
 -- turns up to twice as fast when its circle would otherwise lead past the target, and weaves around that heading, as the boss's do, until it is near. rel: from the missile to the target, step: its change since the last tick
 local WEAVE=8                             -- degrees
-local function steer(m,rel,step,dt,rate)
- local v=math.min(m.a.p_CurrentForwardSpeed,MISSILE_TOP) if dt<=0 or S.now<m.t+1 or not (v>1000) then return end
- local g=vec(m.a:GetActorForwardVector()) local f=m.f or g local vt={X=step.X/dt+g.X*v,Y=step.Y/dt+g.Y*v,Z=step.Z/dt+g.Z*v}
+local function steer(m,rel,step,dt,rate)   -- m.speed, m.dir: as the missile flies now
+ local v=m.speed if dt<=0 or S.now<m.t+1 or not (v>1000) then return end
+ local g=m.dir local f=m.f or g local vt={X=step.X/dt+g.X*v,Y=step.Y/dt+g.Y*v,Z=step.Z/dt+g.Z*v}
  local t=math.min(len(rel)/v,3) local d=unit({X=rel.X+vt.X*t,Y=rel.Y+vt.Y*t,Z=rel.Z+vt.Z*t})
  local c=dot(f,d) if c<0 then return end
  if not m.f then m.a.l_YawSpeed=0 m.a['l_Turn speed']=0 end
@@ -326,27 +327,28 @@ local function steer(m,rel,step,dt,rate)
  if q then local w=WEAVE*math.max(0,math.min(1,(len(rel)-20000)/40000)) r={Pitch=r.Pitch+w*math.sin(S.now*q[1]+q[2]),Yaw=r.Yaw+w*math.sin(S.now*q[3]+q[4]),Roll=0} end m.a:K2_SetActorRotation(r,true)
 end
 local function fuse(dt) local r=(S.od and CFG.overdrive or CFG).missile_fuse return r<=0 and 0 or r*100+100000*math.max(0,math.min(0.06,dt)-0.035) end   -- dt: time since the missile's last step. At a low frame rate it steers in large steps and passes farther off, 40-50 m at 20 frames per second
-local function missileHit(e) if hurt(e,missileDamage()) then S.count.missileHits=S.count.missileHits+1 end end
+local function missileHit(e,at) if hurt(e,missileDamage()) then S.count.missileHits=S.count.missileHits+1 end if S.od then guard('flak burst',S.od.flakBurst,S,e,at) end end
 local function touched(m)                 -- a missile that is gone: has it run into somebody since the last tick?
- if not m.pos then return end refresh() local at=place(m.pos) local far,near=m.speed*math.min(0.1,S.now-m.seen),math.max(1500,fuse(S.now-m.seen)) local best,bd=nil,near
- for _,e in ipairs(S.list) do if alive(e) then local d=pass(e,at,m.dir,far,near) if d<bd then best,bd=e,d end end end
- if best then missileHit(best) end
+ if not m.pos then return end refresh() local at=place(m.pos) local far,near=m.speed*math.min(0.1,S.now-m.seen),math.max(1500,fuse(S.now-m.seen)) local best,bd,x=nil,near,0
+ for _,e in ipairs(S.list) do if alive(e) then local d,k=pass(e,at,m.dir,far,near) if d<bd then best,bd,x=e,d,k end end end
+ if best then missileHit(best,valid(m.a) and vec(m.a:K2_GetActorLocation()) or along(at,m.dir,x)) end
 end
 local function missileTick()
+ local at={} local function spot(e) local p=at[e] if not p then p=vec(e.a:K2_GetActorLocation()) at[e]=p end return p end   -- a target's place is asked for once per tick, however many missiles it has
  for i=#S.missiles,1,-1 do local m=S.missiles[i]
   if S.now>m.stop then table.remove(S.missiles,i) elseif not valid(m.a) or m.up and not m.a.s_launched then table.remove(S.missiles,i) touched(m)   -- one that has exploded stays for seconds, motionless
   else
-   if m.a.s_launched then m.up=true m.pos,m.dir,m.speed,m.seen=fix(vec(m.a:K2_GetActorLocation())),vec(m.a:GetActorForwardVector()),math.min(m.a.p_CurrentForwardSpeed,MISSILE_TOP),S.now end   -- from the start and also without a target: it may run into somebody
+   if m.a.s_launched then m.up=true m.here=vec(m.a:K2_GetActorLocation()) m.pos,m.dir,m.speed,m.seen=fix(m.here),vec(m.a:GetActorForwardVector()),math.min(m.a.p_CurrentForwardSpeed,MISSILE_TOP),S.now end   -- from the start and also without a target: it may run into somebody
    local e=m.e
    if not m.up then elseif not (e and alive(e)) then retarget(m)
    else
-    local u=m.a.t_Target if not valid(u) or u:GetAddress()~=e.u:GetAddress() then m.a.t_Target=e.u m.a.t_TargetAvail=true end   -- the launcher sets its own target after the launch
-    local rel=sub(vec(e.a:K2_GetActorLocation()),vec(m.a:K2_GetActorLocation())) local old=m.rel or rel local dt=m.rel and S.now-m.at or 0 m.rel,m.at=rel,S.now
+    local u=S.now<m.t+1.5 and m.a.t_Target if u and not valid(u) or u and u:GetAddress()~=e.u:GetAddress() then m.a.t_Target=e.u m.a.t_TargetAvail=true end   -- the launcher sets its own target after the launch
+    local rel=sub(spot(e),m.here) local old=m.rel or rel local dt=m.rel and S.now-m.at or 0 m.rel,m.at=rel,S.now
     local step=sub(rel,old) local k=dot(step,step) k=k>0 and math.max(0,math.min(1,-dot(old,step)/k)) or 1   -- closest point since the last tick
-    local gap=hull(e) and off(e,vec(m.a:K2_GetActorLocation())) local leaves=gap and m.gap and gap>m.gap and m.gap<fuse(dt) m.gap=gap or nil   -- it flies past a hull; one that strikes it is a case for touched()
+    local gap=hull(e) and off(e,m.here) local leaves=gap and m.gap and gap>m.gap and m.gap<fuse(dt) m.gap=gap or nil   -- it flies past a hull; one that strikes it is a case for touched()
     if not m.armed then m.armed=S.now+(dot(rel,m.dir)>0 and 0 or 0.3) end   -- the fuse waits 0.3 s if the target is behind at the start: every missile would explode at the aircraft's tail
-    if S.now>=m.armed and (leaves or len(along(old,step,k))<fuse(dt) and (k<1 or len(rel)<1500)) then table.remove(S.missiles,i) missileHit(e) m.a:ForceExplosion()
-    elseif CFG.missile_turn>0 then steer(m,rel,step,dt,CFG.missile_turn) end
+    if S.now>=m.armed and (leaves or len(along(old,step,k))<fuse(dt) and (k<1 or len(rel)<1500)) then table.remove(S.missiles,i) missileHit(e,leaves and m.here or sub(spot(e),along(old,step,k))) m.a:ForceExplosion()
+    elseif CFG.missile_turn>0 then steer(m,m.aim and along(rel,m.aim,1) or rel,step,dt,CFG.missile_turn) end
    end
   end
  end
@@ -355,10 +357,14 @@ end
 -- Where n Cordium spheres open: one on each target that no earlier sphere covers yet, the rest around those, apart from each
 -- other and mostly level, as the boss scatters his. Without this a close formation gets the whole salvo in one place.
 local COVERED=35000                       -- a target this near to a sphere's centre needs none of its own
-local function spherePlaces(n)
+local function pursuers()                 -- the enemy aircraft behind this one, within 4 km, the nearest first
+ local o,f=vec(S.pawn:K2_GetActorLocation()),nose() local L={} for _,e in ipairs(S.list) do if alive(e) and e.d<400000 and flies(e) and dot(unit(sub(where(e),o)),f)<-0.5 then L[#L+1]=e end end
+ table.sort(L,function(a,b) return a.d<b.d end) return L
+end
+local function spherePlaces(n,T)          -- T: the targets
  local L={}
  local function gap(p) local g=1e9 for _,q in ipairs(L) do g=math.min(g,len(sub(p,q.at))) end return g end
- for _,e in ipairs(inFront(60,60)) do local at=along(where(e),e.v,SPHERE_ARM) if #L<n and gap(at)>COVERED then L[#L+1]={e=e,at=at,off={X=0,Y=0,Z=0}} end end
+ for _,e in ipairs(T) do local at=along(where(e),e.v,SPHERE_ARM) if #L<n and gap(at)>COVERED then L[#L+1]={e=e,at=at,off={X=0,Y=0,Z=0}} end end
  local m=#L if m==0 then return L end
  for i=m+1,n do local c,best=L[(i-1)%m+1],nil
   for _=1,30 do local r=randomDir() local k=80000+80000*math.random() local off={X=r.X*k,Y=r.Y*k,Z=math.abs(r.Z)*k*0.4} local at=along(c.at,off,1) local g=gap(at)
@@ -366,9 +372,9 @@ local function spherePlaces(n)
   L[i]=best end
  return L
 end
-local function sphereSalvo(kind,n)
+local function sphereSalvo(kind,n,back)   -- back: for the pursuers, as also when there is nobody ahead; if there are none, around the place where the aircraft is now and which it will have left when they open
  refresh() local o,f=vec(S.pawn:K2_GetActorLocation()),nose()
- local T=kind=='sphere' and spherePlaces(n) or inFront(n,60) S.busy=math.max(S.busy,S.now+SPHERE_ARM+SPHERE_LIFE+3) S.far=math.max(S.far,S.busy)
+ local T=back and pursuers() or inFront(kind=='sphere' and 60 or n,60) if not back and #T==0 then T=pursuers() back=#T>0 end if kind=='sphere' then T=spherePlaces(n,T) end S.busy=math.max(S.busy,S.now+SPHERE_ARM+SPHERE_LIFE+3) S.far=math.max(S.far,S.busy)
  for i=1,n do
   local r=randomDir() r.Z=math.abs(r.Z) local e,off=T[(i-1)%math.max(#T,1)+1],along({X=0,Y=0,Z=0},r,120000+60000*math.random())
   if kind=='sphere' and e then e,off=e.e,e.off end
@@ -376,6 +382,7 @@ local function sphereSalvo(kind,n)
   local a=spawn(kind,at,rot(f),1,function(a) a.UseLaunch=kind=='railsphere' a.DamageValue=0 end)   -- the launch flag delays a rail sphere's shots until it has arrived
   a.DamageValue=0 a:SetActorEnableCollision(false) if kind=='sphere' then a.DamageCooldown=true end
   S.spheres[#S.spheres+1]={a=a,kind=kind,e=e,off=off,dir=unit({X=f.X+r.X*0.35,Y=f.Y+r.Y*0.35,Z=f.Z+r.Z*0.35}),t=S.now+(kind=='railsphere' and RAIL_ARM or SPHERE_ARM),hit=0}
+  if back and not e then local q,k=S.spheres[#S.spheres],6.28*(i+0.6*math.random())/n q.dir={X=math.cos(k),Y=math.sin(k),Z=0.25*math.random()-0.075} q.pace=(60000+90000*math.random())/(q.t-S.now) end
  end
  if kind=='sphere' then sound('boom',1,0.85) else sound('boom',0.7,1.3) sound('charge',1,0.8) end
  S.count[kind]=S.count[kind]+n log(kind..' x'..n..(#T==0 and ', no target' or ''))
@@ -403,7 +410,7 @@ local function sphereTick(dt)
    if s.e and alive(s.e) then
     local g=along(where(s.e),s.e.v,left) g={X=g.X+s.off.X,Y=g.Y+s.off.Y,Z=g.Z+s.off.Z} local d=sub(g,p) local k=math.min(1,dt/math.max(left,dt)) local step=len(d)*k
     if step>400000*dt then k=k*400000*dt/step end p=along(p,d,k)
-   else p=along(p,s.dir,110000*dt) end
+   else p=along(p,s.dir,(s.pace or 110000)*dt) end
    s.a:K2_SetActorLocation(p,false,{},true)
   elseif S.now>s.t+SPHERE_LIFE then table.remove(S.spheres,i)
   else
@@ -417,10 +424,10 @@ local OTHER={sphere='railsphere',railsphere='sphere'}
 local COUNT={sphere=CFG.sphere_count,railsphere=CFG.rail_sphere_count}
 local function sphereReady(kind) return COUNT[kind]>0 and S.now>=S.ready[kind] end
 local function nextKind() local k=S.nextSphere return not sphereReady(k) and (sphereReady(OTHER[k]) or COUNT[k]<=0) and OTHER[k] or k end
-local function fireSphere(kind)           -- kind nil: the two in turn
+local function fireSphere(kind,back)      -- kind nil: the two in turn
  kind=kind or nextKind() if not unlocked(3) or not sphereReady(kind) then return end
  S.ready[kind]=S.now+CFG.sphere_reload/(S.haste or 1) if not S.od and S.phase<#CFG.phase_health then S.ready[OTHER[kind]]=S.ready[kind] end
- S.nextSphere=OTHER[kind] sphereSalvo(kind,COUNT[kind])
+ S.nextSphere=OTHER[kind] sphereSalvo(kind,COUNT[kind],back)
 end
 -- Flares and the AoA limiter: the stock module key works the equipped one, the second key the other.
 local FLARES=0
@@ -496,7 +503,7 @@ local function rearm()
   if not S.armed[k] and (kind=='missile' or unlocked(2)) then S.armed[k]=true
    local row=S.pawn.w_WeaponInventory[k] local am=CFG.missile_ammo if type(am)=='table' then am=am[unlocked(2) and #am or 1] end row[F.ammo]=kind=='missile' and am or CFG.railgun_ammo row[F.reload]=kind~='missile' and CFG.railgun_reload or CFG.missile_reload if kind=='missile' then row[F.range]=MISSILE_LOCK/100 end
   end
-  if kind=='missile' then local n=byPhase(S.od and CFG.overdrive.missile_count or CFG.missile_count) if not S.od and CFG.unlock_all_weapons and type(CFG.missile_count)=='table' then n=CFG.missile_count[#CFG.missile_count] end local v=w.SalvoRef if valid(v) and not v.w_Firing and (v.w_SalvoProjectileCount~=n or v.w_ProjectileClass:GetAddress()~=obj(PATH.missile):GetAddress()) then v.w_SalvoProjectileCount=n v.w_FireDelay=n>24 and 0.035 or 0.07 v.w_ProjectileClass=obj(PATH.missile) end end
+  if kind=='missile' then local n=byPhase(S.od and CFG.overdrive.missile_count or CFG.missile_count) if not S.od and CFG.unlock_all_weapons and type(CFG.missile_count)=='table' then n=CFG.missile_count[#CFG.missile_count] end local v=w.SalvoRef if valid(v) and not v.w_Firing and (v.w_SalvoProjectileCount~=n or v.w_ProjectileClass:GetAddress()~=obj(PATH.missile):GetAddress()) then v.w_SalvoProjectileCount=n v.w_FireDelay=n>36 and 0.025 or n>24 and 0.035 or 0.07 v.w_ProjectileClass=obj(PATH.missile) end end
  end
 end
 
@@ -576,13 +583,14 @@ local function readySlot(k)                -- ends the running reloads of one sl
   else n=n-1 row[F.loaded]=row[F.loaded]+1 row[F.reloading]=row[F.reloading]-1 load(w) end end)
 end
 local function allReady()                  -- every weapon, both sphere types, the sentinels and the flares: the reloads that are running end at once
- if S.od then guard('launch',S.od.launch,S) S.od.gap=S.now for _,q in ipairs(S.od.guns) do q.guard,q.fire=S.now,math.min(q.fire,S.now) end end   -- a missile that has left in this tick is taken over before its pylon gets a new one
+ if S.od then guard('launch',S.od.launch,S) S.od.gap,S.od.flakAt=S.now,S.now for _,q in ipairs(S.od.guns) do q.guard,q.fire=S.now,math.min(q.fire,S.now) end end   -- a missile that has left in this tick is taken over before its pylon gets a new one
  for k=1,math.min(4,S.pawn.w_WeaponInventory:GetArrayNum()) do readySlot(k) end
  S.ready={sphere=S.now,railsphere=S.now} S.flareAt=S.now S.moduleAt=nil if S.pawn.g_SelectedModule==FLARES then S.pawn.ModuleReady=true S.wasReady=true end
 end
--- An overload: all reloads run `n` times as fast, and with `begins` those that are running end at once. n=1: the usual times again.
-local function haste(n,begins)
- S.haste=n S.usual=S.usual or {} for k=1,S.pawn.w_WeaponInventory:GetArrayNum() do local row=S.pawn.w_WeaponInventory[k] S.usual[k]=S.usual[k] or row[F.reload] row[F.reload]=S.usual[k]/n end
+-- An overload: all reloads run `n` times as fast, the BML-U's `missiles` times, and with `begins` those that are running end at once. n=1: the usual times again.
+local function haste(n,begins,missiles)
+ local own={} for _,s in ipairs(slots()) do if s[2]=='missile' then own[s[1]]=missiles end end
+ S.haste=n S.usual=S.usual or {} for k=1,S.pawn.w_WeaponInventory:GetArrayNum() do local row=S.pawn.w_WeaponInventory[k] S.usual[k]=S.usual[k] or row[F.reload] row[F.reload]=S.usual[k]/(own[k] or n) end
  if begins then allReady() end if n==1 then S.usual=nil end
 end
 local function settle()                    -- a reload that allReady() or bothReady() has ended still runs out in the weapon and is then counted a second time. Only existing rows: reading one past the end adds an empty weapon
@@ -612,10 +620,10 @@ end
 
 ---------------------------------------------------------------- flight set-up and tear-down
 local function lineUp() rearm() look() livery() end   -- twice a second
-local OD=dofile((CRIMSON_DIR or dir)..'overdrive.lua'){cfg=CFG,path=PATH,slugSpeed=SLUG_SPEED,log=log,guard=guard,valid=valid,vec=vec,sub=sub,along=along,dot=dot,len=len,unit=unit,rot=rot,randomDir=randomDir,lead=lead,meet=meet,
- spawn=spawn,refresh=refresh,alive=alive,where=where,off=off,hull=hull,pass=pass,pierces=pierces,fix=fix,place=place,current=current,inFront=inFront,hurt=hurt,later=later,slug=slug,shell=shell,noTrace=noTrace,flash=flash,sound=sound,burst=burst,steer=steer,haste=haste,show=show,text=text,about=about,fields=F,has=has,fourthWeapon=fourthWeapon,orbs=orbs,oneLauncher=oneLauncher,launches=launches,takeAway=takeAway,sphereRadius=sphereRadius}
+local OD=dofile((CRIMSON_DIR or dir)..'overdrive.lua'){cfg=CFG,path=PATH,slugSpeed=SLUG_SPEED,missileTop=MISSILE_TOP,log=log,guard=guard,valid=valid,vec=vec,sub=sub,along=along,dot=dot,len=len,unit=unit,rot=rot,randomDir=randomDir,lead=lead,meet=meet,
+ obj=obj,spawn=spawn,refresh=refresh,alive=alive,where=where,off=off,hull=hull,pass=pass,pierces=pierces,fix=fix,place=place,current=current,inFront=inFront,hurt=hurt,later=later,slug=slug,shell=shell,noTrace=noTrace,flash=flash,sound=sound,burst=burst,steer=steer,haste=haste,show=show,text=text,about=about,fields=F,has=has,fourthWeapon=fourthWeapon,orbs=orbs,oneLauncher=oneLauncher,launches=launches,takeAway=takeAway,sphereRadius=sphereRadius}
 local function setup(p,u,me)
- S={beam=CRIMSON.beam,pawn=p,unit=u,key=p:GetAddress(),name=me,now=p:GetGameTimeSinceCreation(),nextScan=0,list={},hulls={},by={},jobs={},shots={},taken={},tips={},lights={},flame={},spheres={},missiles={},hung={},late={},armed={},trails={},trailAt=0,wasReady=false,busy=0,far=0,guard=0,nextArm=0,flareAt=0,nextSphere='sphere',ready={sphere=0,railsphere=0},
+ S={beam=CRIMSON.beam,pawn=p,unit=u,key=p:GetAddress(),name=me,now=p:GetGameTimeSinceCreation(),nextScan=0,list={},hulls={},by={},jobs={},shots={},taken={},tips={},lights={},flame={},spheres={},pressed={},missiles={},hung={},late={},armed={},trails={},trailAt=0,wasReady=false,busy=0,far=0,guard=0,nextArm=0,flareAt=0,nextSphere='sphere',ready={sphere=0,railsphere=0},
   due=function(t,period) return (S.now-t<period and t or S.now)+period end,   -- when a repeated action is due again: counted from the last due time, so that its rate does not depend on the frame rate
   count={burst=0,sphere=0,railsphere=0,sphereHits=0,sphereSlugs=0,missileHits=0,retargets=0,trailHits=0}}
  if CRIMSON.mode=='overdrive' then OD.start(S) end beginPhase(1) log(CRIMSON.mode..' armed')
@@ -624,7 +632,7 @@ local function finish(why,clear)
  local s=S if not s then return end if s.unkick then guard('camera',s.unkick) end
  if clear then for _,x in ipairs(s.spheres) do if valid(x.a) then x.a:K2_DestroyActor() end end end
  if clear then for _,l in ipairs{s.tips,s.lights} do for _,a in pairs(l) do if valid(a) then a:K2_DestroyActor() end end end end
- if s.od then guard('blast end',OD.endBlasts,s) if clear then guard('overdrive end',OD.stop,s) end end
+ if s.od then guard('blast end',OD.endBlasts,s) guard('flak end',OD.endFlak,s) if clear then guard('overdrive end',OD.stop,s) end end
  S=nil local c=s.count log(string.format('ended (%s): phase %d, missile hits %d, railgun bursts %d, spheres %d (%d hits), rail spheres %d (%d slugs), trail hits %d',why,s.phase,c.missileHits,c.burst,c.sphere,c.sphereHits,c.railsphere,c.sphereSlugs,c.trailHits)..(s.od and OD.report(s) or ''))
 end
 CRIMSON.toggle=function(mode) CRIMSON.mode=CRIMSON.mode==mode and 'stock' or mode CRIMSON.notice=os.clock()+4 log(CRIMSON.mode..' from the next flight') end
@@ -632,8 +640,8 @@ CRIMSON.toggle=function(mode) CRIMSON.mode=CRIMSON.mode==mode and 'stock' or mod
 local held={}                             -- keys are read from the game, so mouse buttons and gamepads work and other windows do not
 local function key(name) local d=false for _,k in ipairs(CFG[name]) do if pc:IsInputKeyDown({KeyName=FName(k)}) then d=true end end local first=d and not held[name] held[name]=d return d,first end
 local function flightKeys()
- local _,p=key('sphere_keys') if p then fireSphere('sphere') end
- _,p=key('rail_sphere_keys') if p then fireSphere('railsphere') end
+ for kind,name in pairs{sphere='sphere_keys',railsphere='rail_sphere_keys'} do local d,p=key(name)
+  if p then S.pressed[kind]=S.now elseif S.pressed[kind] then local back=d and S.now-S.pressed[kind]>=0.35 if back or not d then S.pressed[kind]=nil fireSphere(kind,back) end end end   -- pressed briefly: ahead, when it is let go; held: behind
  secondModule(key('second_module_keys'))
  local d,q=key('next_phase_keys') if q then S.holdAt=S.now elseif not d then S.holdAt=nil end
  if S.phase<#CFG.phase_health then if S.holdAt and S.now-S.holdAt>=1 then S.holdAt=nil nextPhase(true) end
@@ -771,7 +779,7 @@ end
 local function reaches()
  if S.reach and S.now<S.reachAt then return S.reach end S.reachAt=S.now+0.5 local r={} S.reach=r if not unlocked(2) then return r end
  refresh() for _,q in ipairs(slots()) do if q[2]=='rail' then r.rail=q[1] end end
- r.orb=#inFront(1,60)>0 r.slug=#inFront(1,25,SLUG_REACH,true)>0 or aimHull(vec(S.pawn:K2_GetActorLocation()),nose())~=nil return r
+ r.orb=#inFront(1,60)>0 or #pursuers()>0 r.slug=#inFront(1,25,SLUG_REACH,true)>0 or aimHull(vec(S.pawn:K2_GetActorLocation()),nose())~=nil return r
 end
 local function faint(ui,k,on)              -- the entry of slot k, and the large one of the selected weapon when that is the same
  local name=k and ui['WeaponName'..k]:GetText():ToString() local main=on and ui.MainWeaponIndicator:GetText():ToString()==name
@@ -856,11 +864,19 @@ loop(100,function() guard('hangar',function()
  end end
  for _,ui in ipairs(FindAllOf('HangarStatic_C') or {}) do if valid(ui) and ui:IsVisible() then if a.HangarState~=0 then moduleButton(ui,mine and offered()) entered=true else entered=false end end end   -- 0: the list of aircraft, where the mouse already shows one; the click on it sets the page's number anew
 end) end)
+-- The menu's page of difficulties greys Mercenary out until the campaign is finished; the boss's numbers are those of that difficulty.
+-- Only its button is switched on: the flag for a finished campaign stays as it is, and the save with it.
+if CFG.unlock_mercenary then
+ loop(100,function() guard('mercenary',function()
+  local a=valid(pc) and pc:K2_GetPawn() if not a or not valid(a) or a:GetClass():GetFName():ToString()~='MenuActor_V2_C' then return end
+  for _,ui in ipairs(FindAllOf('DifficultyUI_UI_C') or {}) do if valid(ui) and valid(ui.MercenaryButton) and ui:IsVisible() then local b=ui.MercenaryButton.Button_96 if valid(b) and not b:GetIsEnabled() then b:SetIsEnabled(true) end end end
+ end) end)
+end
 -- Going to Frontline 59 or back replaces the whole world, the player controller included: let go of everything while it still exists.
 RegisterLoadMapPreHook(function()
  if GEN~=CRIMSON_GEN then return end
  guard('level left',finish,'level left',true) guard('hangar',closeHangar) pc,pcTime,parked,flown=nil,nil,nil,nil CRIMSON.S=nil
 end)
-CRIMSON.fire=function(kind) if S then fireSphere(kind) end end
+CRIMSON.fire=function(kind,back) if S then fireSphere(kind,back) end end
 CRIMSON.nextPhase=function(given) if S and S.phase<#CFG.phase_health then nextPhase(given) end end
 log('loaded')

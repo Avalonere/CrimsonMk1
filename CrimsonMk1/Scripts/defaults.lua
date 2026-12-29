@@ -5,10 +5,11 @@
 return {
  start_mode='boss',                               -- 'boss' (the Crimson version), 'overdrive' or 'stock'
  unlock_aircraft=true,                            -- the PW-Mk.I is in the hangar of the campaign, Frontline 59 and Conquest from the start, free; false: as in the stock game
+ unlock_mercenary=true,                           -- the Mercenary difficulty can be chosen before the campaign is finished; false: as in the stock game
  boss_mode_keys={'F7'},                           -- Crimson version on or off, from the next flight on
  overdrive_mode_keys={'F6'},                      -- Overdrive on or off, from the next flight on
 
- sphere_keys={'G'},                               -- Cordium spheres (Crimson from phase 3 on). {} leaves them on slot 4, where that is ORB; sphere_count=0 removes them
+ sphere_keys={'G'},                               -- Cordium spheres (Crimson from phase 3 on): press for ahead, hold for 0.35 s for behind you. {} leaves them on slot 4, where that is ORB; sphere_count=0 removes them
  rail_sphere_keys={'B'},                          -- railgun spheres, the same way
  second_module_keys={'N','ThumbMouseButton'},     -- the module you did not equip: flares, or the AoA limiter (hold)
  next_phase_keys={'K'},                           -- hold for 1 s: give up the current health bar and start the next phase; in Overdrive's last phase, for 0.5 s: overload
@@ -57,6 +58,8 @@ return {
                          -- 光束和弹丸穿过碳铀球时分裂
   sentinels=true,        -- beams from the fin tips and wing tips that fire by themselves at missiles and close enemies; come with the third module
                          -- 哨兵光束：自动拦截导弹、攻击近处的敌人；由第三个模块带来
+  flak_guard=true,       -- flak bursts that stop missiles by themselves, whenever you have no sentinels aboard
+                         -- 自动高炮：没有哨兵光束时，自动用高炮弹幕拦截来袭导弹
   flak_trail=true,       -- flares leave flak bursts behind the tail
                          -- 高炮尾迹：热诱弹会在机尾后方留下弹幕
   shock_wave=true,       -- destroys missiles and hurts enemies around you at a phase change and at the start and end of an overload
@@ -70,10 +73,12 @@ return {
   -- ^ the EUBM: missiles, reload, damage at the centre (30% of it at the edge), radius of the blast, how far away it finds targets, and how long it flies. For more range raise the last two
   nuke_haze=6, nuke_fade=4,                                      -- how long the blast colours the screen, and fades out
   strike_slugs=5, strike_damage=35, strike_height=3000,          -- the orbital strike that replaces the STDM
-  strike_range=8000,                                             -- lock-on range
+  strike_range=10000,                                            -- lock-on range
   strike_spread=1500,                                            -- slugs that the target does not need go to enemies this near to it; 0 = all to the target
-  strike_ammo=60, strike_reload=8,                               -- strikes, and seconds until the next one is ready
-  missile_count=30, missile_damage=18, missile_fuse=60,          -- BML-U missiles per shot, damage of each, fuse
+  strike_ammo=60, strike_reload=6,                               -- strikes, and seconds until the next one is ready
+  missile_count=45, missile_damage=12, missile_fuse=60,          -- BML-U missiles per shot, damage of each, fuse
+  missile_scatter=60,                                            -- metres by which they aim beside a target, so that the bursts spread around it
+  missile_burst_radius=250, missile_burst_damage=6, missile_burst_seconds=3,   -- each missile bursts like flak: it hurts everybody else within the radius once, also who flies into it, and stops enemy missiles; 0 seconds = only the look
   sphere_interval=0.25,                                          -- seconds between two hits of a Cordium sphere on the same enemy
   gun_damage=10, gun_speed=2000, gun_barrels={2,3,4,4},          -- of each shell; metres per second; shells per shot, 1 to 6. The game fires 5 shots a second
   gun_assist=3, gun_range=3000,                                  -- the gun leads a target within this many degrees of the nose and this near
@@ -86,18 +91,20 @@ return {
   overload_reload=10,                                            -- seconds from its end until the next one
   kill_health=0.1,                                               -- in the last phase: health for every point of score that a unit you destroy is worth. Fighter 250 points, turret 150, vehicle 100; 0 = none
   overload_haste=3,                                              -- every weapon and the flares are ready at once and reload this many times as fast
+  overload_missile_haste=2,                                      -- the same for the BML-U, whose missiles cost frame time while they are in the air
   overload_turn=1.25, overload_thrust=2.5,                       -- turn rate and acceleration of the aircraft times this; 1 = as usual
   overload_arc=1000,                                             -- the beam jumps on to enemies this near to the first two that it burns; 0 = it does not
   overload_sentinel_range=3000, overload_sentinel_reload=0.4,    -- range for enemies; reload for enemies and missiles
   overload_strike=1.5, overload_strike_slugs=2,                  -- slugs from orbit fall by themselves this often, within strike_range; 0 = never
   split_range=1800, split_damage=8, split_targets=3, split_reload=0.3,   -- a beam, or a slug of the RG, the ORS or a railgun sphere, through an open Cordium sphere jumps to this many enemies around it that are in no sphere; a beam, and the slugs of the railgun spheres, every split_reload seconds
   sentinel_count={2,2,2,4},                                      -- beams, 0 to 4
-  sentinel_range=2000, sentinel_damage=10, sentinel_reload={2,1.6,1.2,1.2},   -- each beam
+  sentinel_range=2000, sentinel_damage=12, sentinel_reload={2,1.6,1.2,1.2},   -- each beam
   sentinel_defence=1200, sentinel_defence_reload={5,4,3,2},      -- missiles aimed at you, shot down inside this distance
+  flak_guard_range=1200, flak_guard_reload={3,2.4,1.8,1.2},         -- the same with the flak guard. Each burst also stops the missiles within flak_radius of it
   shock_radius=1500,                                             -- a phase change destroys the enemy missiles inside this distance
-  shock_damage=30, shock_damage_radius=600,                      -- and hurts the enemies inside this one
+  shock_damage=35, shock_damage_radius=1000,                     -- and hurts the enemies inside this one
   -- Holding the next-phase key with more than this share of the health bar left also makes every weapon and the flares ready at once, and the shock wave stronger; 1 = never
-  trade_bar=0.5, trade_shock_damage=60, trade_shock_radius=1000,
+  trade_bar=0.5, trade_shock_damage=60, trade_shock_radius=1500,
   flak_bursts={0,6,8,10}, flak_damage=10, flak_radius=120, flak_seconds=3,   -- flares leave bursts behind the tail
  },
 }

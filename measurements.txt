@@ -219,3 +219,19 @@ The game's lead circle for the gun, fighter 1.2 km ahead crossing at 278 m/s: 12
 Overdrive's gun, fighter crossing at 165 m/s, 1.2 km away, shots with the circle on the fighter: 1.4.3 aims 19 of 41, now 33 of 34 (dev\lua\circleshot)
 The white contrail (pawn's Contrail) hidden with SetVisibility at the start of phase 4 stays hidden through cockpit, HUD and outside view (dev\lua\contraillog)
 The colour of the nose symbol (HorizonWidget, Image_46.ColorAndOpacity) is not changed by the game during a missile warning (dev\lua\alert)
+
+Overdrive's BML-U as a flak barrage (45 missiles of 12, 6 more to others near each burst) and as 30 missiles of 18, one volley in phase 4, msi (dev\lua\crowd, dev\lua\shipvolley)
+ twelve free fighters (35 health): 11 destroyed from 2 km and 11 from 3 km / 10 from 2 km. Twelve of 70 health 75-100 m apart flying the same way, health taken: radius 250 m, 3 s 546 644; 180 m, 3 s 438 482; 120 m, 2 s 432 / 420 420
+ ship with 5 turrets (C_M07), 2 km: 5 destroyed and the hull, 19 hits and 45 others hurt / 2 destroyed, 20 hits. Airship with 12 turrets (C_M20): 12 destroyed and the hull either way
+Overload with a volley at every reload at ten fighters that survive, msi, fresh game, frames per second over 8 s: 30 missiles 50 and 49, 45 missiles 35 and 41. Neither smoke nor area damage changes it
+P_FlakSmall effects left alone stay active for good, through a change of mission too: quiet flight in C_M11 118 before, 80 after one overload, 61 after two; with each one removed 114 (dev\lua\flakleft, dev\lua\frametime)
+
+Overdrive's fuse, sweep and second target, local PC (dev\lua\burstplace, tailshot, beamsweep, nuketurn)
+BML-U bursts at twelve freely flying fighters: 32-34 per volley, the farthest 67 m from its target. At one fighter kept 40 m behind the aircraft: 32 bursts, the farthest 85 m from it, the first after 0.6 s. With the fuse measured to the scattered aiming point: 121 m, 10 of 29 beyond 90 m
+Twelve fighters of 70 health, 75-100 m apart, one volley, health taken: 582, 504
+Beam that jumps from one side of a missile at 1 km to the other, 55 m beside it each time, between two ticks: 6 of 6 missiles destroyed; tested only on its present line: 0 of 6
+EUBM whose target disappears 3 s after the launch, second fighter 2 km from it: passes the second one at 102 m and explodes there
+
+Overload, BML-U at every reload for 9 s at ten fighters that survive, local PC in slow motion, 63-65 frames per real second at a quarter of the speed (dev\lua\airborne), missiles in the air on average and at most: 45 per shot, reload twice as fast 67, 90; 30 per shot, three times 67, 86; 45 per shot, three times 103, 130
+Railgun spheres, slugs that the script counts for each sphere, slowest frame 78 ms and 167 ms: 5 for all nine both times (dev\lua\fivers)
+Free fight with twelve fighters that begin 2.5 km ahead, the player turning towards the nearest one, 30 s, two runs, enemies within a distance on average: 600 m 0.03 0.16; 800 m 0.08 0.27; 1000 m 0.18 0.38; 1200 m 0.44 0.54; 1500 m 1.25 0.98 (dev\lua\nearby)

@@ -15,7 +15,7 @@ A UE4SS script mod for **Project Wingman** 2.1.1A. Your PW-Mk.I gets the weapons
 | ![Railgun spheres](screenshots/08-railgun-spheres.jpg) | ![Beam and railgun slugs split at Cordium spheres](screenshots/13-overdrive-splitting.jpg) |
 | ![Railgun burst against an airship](screenshots/06-railgun-airship.jpg) | ![Overload](screenshots/17-overdrive-overload.jpg) |
 | ![Railgun burst with no target ahead](screenshots/05-railgun-cone.jpg) | ![Cordium beam](screenshots/10-overdrive-beam.jpg) |
-| Missile streams, railgun bursts, Cordium and railgun spheres, with counts, rates and health measured in the real fight on Mercenary | Cordium beam that splits at your spheres or a faster gun with real shells (your choice in the hangar), orbital strikes, the game's unused nuclear missile, sentinel beams and a flak trail; in phase 4 an overload that burns your health for all of it at once |
+| Missile streams, railgun bursts, Cordium and railgun spheres, with counts, rates and health measured in the real fight on Mercenary | Cordium beam that splits at your spheres or a faster gun with real shells (your choice in the hangar), orbital strikes, a homing flak barrage, the game's unused nuclear missile, sentinel beams or an automatic flak guard, and a flak trail; in phase 4 an overload that burns your health for all of it at once |
 
 ## Install
 

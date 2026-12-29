@@ -15,7 +15,7 @@
 | ![轨道炮球](screenshots/08-railgun-spheres.jpg) | ![光束和弹丸穿过碳铀球时分裂](screenshots/13-overdrive-splitting.jpg) |
 | ![轨道炮连射击中飞艇](screenshots/06-railgun-airship.jpg) | ![过载](screenshots/17-overdrive-overload.jpg) |
 | ![前方没有目标时的轨道炮连射](screenshots/05-railgun-cone.jpg) | ![碳铀光束](screenshots/10-overdrive-beam.jpg) |
-| 微型导弹连射、轨道炮连射、碳铀球和轨道炮球；数量、射速和血量都取自佣兵难度 BOSS 战的实测 | 穿过碳铀球会分裂的碳铀光束或强化实弹机炮（在机库里选择）、轨道打击、游戏里没有启用的核导弹、哨兵光束和高炮尾迹；第 4 阶段还能燃烧血量，让所有火力同时过载 |
+| 微型导弹连射、轨道炮连射、碳铀球和轨道炮球；数量、射速和血量都取自佣兵难度 BOSS 战的实测 | 穿过碳铀球会分裂的碳铀光束或强化实弹机炮（在机库里选择）、轨道打击、制导高炮弹幕、游戏里没有启用的核导弹、哨兵光束或自动高炮，以及高炮尾迹；第 4 阶段还能燃烧血量，让所有火力同时过载 |
 
 ## 安装
 
