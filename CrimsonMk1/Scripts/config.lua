@@ -4,20 +4,32 @@
 -- Each action takes a list of keys; {} switches the action off.
 return {
  start_mode='boss',                               -- 'boss' (the Crimson version), 'overdrive' or 'stock'
+                                                  -- 启动时的版本：'boss'（Crimson）、'overdrive' 或 'stock'（原版）
  unlock_aircraft=true,                            -- the PW-Mk.I is in the hangar of the campaign, Frontline 59 and Conquest from the start, free; false: as in the stock game
+                                                  -- 从一开始就能在机库里免费使用 PW-Mk.I；false：和原版一样
  unlock_mercenary=true,                           -- the Mercenary difficulty can be chosen before the campaign is finished; false: as in the stock game
- boss_mode_keys={'F7'},                           -- Crimson version on or off, from the next flight on
- overdrive_mode_keys={'F6'},                      -- Overdrive on or off, from the next flight on
+                                                  -- 不用通关就能选佣兵难度；false：和原版一样
+ boss_mode_keys={'F7'},                           -- Crimson version on or off, from the next flight on　开关 Crimson，下次出击生效
+ overdrive_mode_keys={'F6'},                      -- Overdrive on or off, from the next flight on　开关 Overdrive，下次出击生效
 
  sphere_keys={'G'},                               -- Cordium spheres (Crimson from phase 3 on): press for ahead, hold for 0.35 s for behind you. {} leaves them on slot 4, where that is ORB; sphere_count=0 removes them
- rail_sphere_keys={'B'},                          -- railgun spheres, the same way
+                                                  -- 碳铀球：短按飞向前方，按住 0.35 秒飞向身后
+ rail_sphere_keys={'B'},                          -- railgun spheres, the same way　轨道炮球，用法相同
  second_module_keys={'N','ThumbMouseButton'},     -- the module you did not equip: flares, or the AoA limiter (hold)
+                                                  -- 没有装备的那个模块：热诱弹，或攻角限制器（按住）
  next_phase_keys={'K'},                           -- hold for 1 s: give up the current health bar and start the next phase; in Overdrive's last phase, for 0.5 s: overload
+                                                  -- 按住 1 秒：放弃当前血条，进入下一阶段；Overdrive 第 4 阶段按住 0.5 秒：过载
+
+ -- Aim assist: the railgun burst, the Cordium beam and Overdrive's gun find their targets by themselves. Off: they go where the nose points, all six slugs of the burst too, and Overdrive's gun fires at the stock speed and drop,
+ -- which the game's lead circle is made for. Homing missiles, the orbital strike, the spheres and everything that fires by itself stay as they are.
+ -- 瞄准辅助：关闭后，轨道炮、碳铀光束和 Overdrive 的机炮只打机头所指的方向，机炮恢复原版弹速和下坠。
+ aim_assist=true,                                 -- on when the game starts; false: off　启动游戏时开启；false：关闭
+ aim_assist_keys={'F5'},                          -- on or off in flight, at once　飞行中开关，立即生效
 
  -- The boss has four health bars; losing one starts the next phase and unlocks more weapons.
  -- 750 is the boss's own value on Mercenary difficulty.
  phase_health={750,750,750,750},
- unlock_all_weapons=false,                        -- true: every weapon works from phase 1, with the last phase's missile count
+ unlock_all_weapons=false,                        -- true: every weapon works from phase 1, with the last phase's missile count　第 1 阶段起就能用全部武器
  phase_look=true,                                 -- glow and engine flame show the phase, and a phase change brings a burst of light, an explosion, vapour and a wider view
  phase_kick=10,                                   -- degrees by which the view widens for a moment at a phase change; 0 = none
  boss_livery=true,                                -- the boss's dark red livery in place of the standard one; another livery chosen in the hangar stays
@@ -42,7 +54,7 @@ return {
  sound_volume=1,                                  -- the sounds of launching spheres and orbital strikes, of phase changes, and of Overdrive's shock waves, overload and recharged beam; 0 = none
  flare_reload=7,                                  -- for flares on the second-module key; as long as the game's own. In an overload also for those on the module key
 
- -- Overdrive only. The damage_scale above does not apply to Overdrive. Distances are metres, times are seconds.
+ -- Overdrive only. The damage_scale above does not apply to Overdrive. What is not listed here is taken from above for both versions: the numbers, reloads and ammunition of the BML-U, the RG and the spheres, health, keys and so on. Distances are metres, times are seconds.
  -- {a,b,c,d} = the value in phases 1 to 4; a single number in its place applies to all phases. missile_count may be a list as well;
  -- the other values written as one number take only one.
  overdrive={
@@ -67,11 +79,11 @@ return {
   overload=true,         -- the next-phase key in the last phase: burn health for everything at once
                          -- 过载：第 4 阶段按换阶段键，燃烧血量，让所有火力全开
 
-  damage_scale=1.3,                                              -- times the Crimson version's damage, for what both share: trails and both sphere types
+  damage_scale=1.3,                                              -- only for trails and both sphere types: times the sphere_damage, slug_damage and trail_damage above. Overdrive's own weapons have their damage in the lines below
   slug_damage=50,                                                -- of each of the burst's six slugs
   nuke_count=4, nuke_reload=30, nuke_damage=600, nuke_radius=2500, nuke_range=12000, nuke_flight=20,
   -- ^ the EUBM: missiles, reload, damage at the centre (30% of it at the edge), radius of the blast, how far away it finds targets, and how long it flies. For more range raise the last two
-  nuke_haze=6, nuke_fade=4,                                      -- how long the blast colours the screen, and fades out
+  nuke_haze=6, nuke_fade=4,                                      -- how long the blast colours the screen, and fades out; both 0 = the screen keeps its colours　两个都设为 0：核爆后屏幕不变橙
   strike_slugs=5, strike_damage=35, strike_height=3000,          -- the orbital strike that replaces the STDM
   strike_range=10000,                                            -- lock-on range
   strike_spread=1500,                                            -- slugs that the target does not need go to enemies this near to it; 0 = all to the target

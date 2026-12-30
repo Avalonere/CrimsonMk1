@@ -1,5 +1,5 @@
 CRIMSON MK.I - the final boss's PW-Mk.I, and an Overdrive version
-Version 1.5.0, for Project Wingman 2.1.1A
+Version 1.6.0, for Project Wingman 2.1.1A
 
 Your PW-Mk.I gets the weapons, phases and health of the final boss, or a fan-made loadout that goes further. The mod
 is a UE4SS script. It changes no game files, and it leaves every other aircraft alone.
@@ -165,6 +165,13 @@ KEYS (all but 4 can be changed in config.lua)
                    The normal module key keeps working the one you equipped, so you have both.
   K, held 1 s      Give up the current health bar and start the next phase. In Overdrive see Early change above, and
                    in its phase 4 OVERLOAD
+  F5               In flight: aim assist off or on, at once. While it is on, the RG, the Cordium beam and Overdrive's
+                   gun find their targets by themselves. While it is off, they go exactly where the nose points:
+                     RG             all six slugs of the burst fly along the nose, none spreads out
+                     Cordium beam   does not bend
+                     Gun            fires at the stock aircraft's shell speed and drop, so the game's lead circle is
+                                    right for it: lay the circle over the enemy
+                   Homing missiles, the ORS, the spheres and everything that fires by itself are not affected.
   F6, F7           Choose the version (see above)
 
 PHASES AND HEALTH (both versions)
@@ -198,7 +205,10 @@ HUD
                    R-ORB are dim while there is none: for the RG within 8 km and 25 degrees of the nose, for the
                    spheres within 9 km and 60 degrees, or the selected target anywhere within 9 km, or an aircraft
                    within 4 km behind you. They can be fired all the same. In Overdrive the green nose symbol in the
-                   middle turns orange when the beam or the gun would hit an enemy if you fired now.
+                   middle turns orange when the beam or the gun would hit an enemy if you fired now. With the aim
+                   assist off, RG is never dim.
+  F5 notice        The module's label shows ASSIST OFF or ASSIST ON for 4 s. While the aim assist is off, the line below
+                   the health bar begins with ASSIST OFF.
   F6 / F7 notice   In flight the module's label shows NEXT: CRMSN (Crimson), OVDRV (Overdrive) or STOCK for 4 s, the
                    version of your next flight.
 
@@ -209,6 +219,7 @@ SETTINGS
     damage_scale=1             all of Crimson's boss weapons times this. The values just above it set each weapon; for
                                the boss's own damage per hit enter missile_damage=2.5, slug_damage=10,
                                sphere_damage=2 and trail_damage=3. Overdrive has a damage_scale of its own
+    aim_assist=false           the aim assist is off when the game starts; F5 still switches it
     unlock_all_weapons=true    every boss weapon from phase 1, with 30 missiles per shot
     unlock_aircraft=false      the PW-Mk.I only after the campaign, at its price, also in Conquest, and not in
                                Frontline 59

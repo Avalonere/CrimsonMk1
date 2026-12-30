@@ -7,7 +7,7 @@ do -- a config.lua from an earlier version lacks the newer settings: take those 
  local D=dofile((CRIMSON_DIR or dir)..'defaults.lua') if type(CFG.overdrive)~='table' then CFG.overdrive={} end for _,q in ipairs{{CFG,D},{CFG.overdrive,D.overdrive}} do for k,v in pairs(q[2]) do local x=q[1][k] if x==nil or type(x)=='table' and next(x)==nil and not k:find('_keys$') then q[1][k]=v end end end   -- {} means no keys, but nothing for any other setting
  for _,q in ipairs{{CFG,D},{CFG.overdrive,D.overdrive}} do for k,v in pairs(q[2]) do local x,t=q[1][k],type(v) if (t=='number' or t=='table') and k~='overdrive' and not k:find('_keys$') then   -- a setting made of numbers: false counts as 0, anything else that is no number as if it were missing; the same for each number of a list
   if x==false then q[1][k]=0 elseif type(x)=='table' and #x>0 and (t=='table' or k=='missile_count') then local w=t=='table' and v or {v} for i=1,#x do if x[i]==false then x[i]=0 elseif type(x[i])~='number' then x[i]=w[math.min(i,#w)] end end elseif type(x)~='number' then q[1][k]=v end
-  local function sane(n) return type(n)=='number' and (n~=n and 0 or math.max(-1e9,math.min(1e9,n))) or n end x=q[1][k] if type(x)=='table' then for i=1,#x do x[i]=sane(x[i]) end else q[1][k]=sane(x) end end end end   -- math.huge, say for endless safety, would stop the HUD, which cannot write such a number
+  local function sane(n) return type(n)=='number' and (n~=n and 0 or math.max(0,math.min(1e9,n))) or n end x=q[1][k] if type(x)=='table' then for i=1,#x do x[i]=sane(x[i]) end else q[1][k]=sane(x) end elseif t=='boolean' and type(x)~='boolean' then x=({[0]=false,[1]=true,['false']=false,['true']=true})[x] if x==nil then x=v end q[1][k]=x end end end   -- math.huge, say for endless safety, would stop the HUD, which cannot write such a number, and nothing makes sense below 0. A switch is true or false: Lua would take 0 and 'false' for true
  for k,v in pairs(D) do if k:find('_keys$') then local x=CFG[k] if type(x)~='table' then x=type(x)=='string' and {x} or x==false and {} or v end for _,n in ipairs(x) do if type(n)~='string' then x=v break end end CFG[k]=x end end   -- 'K' without braces, or false for none; a number is no key's name
  if type(CFG.phase_health)=='number' then local h=CFG.phase_health CFG.phase_health={h,h,h,h} end for i=1,#CFG.phase_health do CFG.phase_health[i]=math.max(1,CFG.phase_health[i]) end   -- a bar of 0 has no percentage to show
  if not ({boss=true,overdrive=true,stock=true})[CFG.start_mode] then CFG.start_mode=D.start_mode end
@@ -16,7 +16,7 @@ end
 CRIMSON_GEN=(CRIMSON_GEN or 0)+1          -- a newer copy of this script retires the older one
 local GEN=CRIMSON_GEN
 if CRIMSON and CRIMSON.stop then pcall(CRIMSON.stop) end
-CRIMSON={cfg=CFG,mode=CFG.start_mode,beam=true}        -- mode: 'boss', 'overdrive' or 'stock'; beam: Overdrive's own module is chosen in the hangar. Used by the next flight
+CRIMSON={cfg=CFG,mode=CFG.start_mode,beam=true,aim=CFG.aim_assist~=false}        -- mode: 'boss', 'overdrive' or 'stock'; beam: Overdrive's own module is chosen in the hangar. Used by the next flight. aim: burst, beam and Overdrive's gun find their targets by themselves; at once
 -- the module last chosen in the hangar stays chosen after a restart: module.txt holds it
 local CHOICE=(CRIMSON_DIR or dir)..'module.txt'
 do local f=io.open(CHOICE,'r') if f then local choice=f:read('a') or '' f:close() CRIMSON.beam=not choice:find('^gun') end end
@@ -185,8 +185,8 @@ local function later(delay,f) S.jobs[#S.jobs+1]={t=S.now+delay,f=f} end
 
 ---------------------------------------------------------------- weapons
 local function scale() return S.od and CFG.overdrive.damage_scale or CFG.damage_scale end
-local function pierces(from,d,speed,life)     -- a slug, or the shell of an overload with its own speed, goes through the protection of a hull, as the stock railgun's does, unless it will meet an airship with stages: that would destroy it before its last stage. In the airship's frame, since both move
- for _,e in ipairs(S.hulls) do if e.staged and shielded(e) then local v=sub(along({X=0,Y=0,Z=0},d,speed or SLUG_SPEED),e.v) if pass(e,from,unit(v),len(v)*(life or 5),8000)<8000 then return false end end end return true
+local function pierces(from,d,speed,life,falls)     -- a slug, or the shell of an overload with its own speed, goes through the protection of a hull, as the stock railgun's does, unless it will meet an airship with stages: that would destroy it before its last stage. In the airship's frame, since both move. falls: the shot drops, so that no straight line tells whom it meets: no such airship may be there at all
+ for _,e in ipairs(S.hulls) do if e.staged and shielded(e) then local v=sub(along({X=0,Y=0,Z=0},d,speed or SLUG_SPEED),e.v) if falls or pass(e,from,unit(v),len(v)*(life or 5),8000)<8000 then return false end end end return true
 end
 local function slug(from,d,damage,life)
  S.mine=true local ok,a=pcall(spawn,'slug',from,rot(d),1,function(p) p.g_Team=S.pawn.g_Team p.g_Owner=S.unit p.g_BaseDamage=damage or CFG.slug_damage*scale() if life then p.LifeSpan=life end p.PenetrateImmunity=pierces(from,d,nil,life) end) S.mine=false assert(ok,a) return a
@@ -199,7 +199,7 @@ local function noTrace(a) if valid(a.RailgunStartRef) then a.RailgunStartRef:K2_
 local TRAIL_TIME,TRAIL_RADIUS=5.9,1200
 local function trail(from,d,a)            -- a: the slug, whose trail ends where it is
  if CFG.trail_damage<=0 then return end
- S.trails[#S.trails+1]={from=fix(from),d=d,a=a,t=S.now,head=0,hit={}} S.busy=math.max(S.busy,S.now+TRAIL_TIME)
+ S.trails[#S.trails+1]={from=fix(from),d=d,a=a,t=S.now,head=0,hit={}} S.busy=math.max(S.busy,S.now+TRAIL_TIME) S.far=math.max(S.far,S.busy)
 end
 local function trailTick()
  if #S.trails==0 or S.now<S.trailAt then return end S.trailAt=S.now+0.1
@@ -255,18 +255,23 @@ local function strikable(e) return alive(e) or shielded(e) and not e.staged end
 local function middle(e)                 -- where to aim at a unit: a hull is hit in its middle, because the nearest part can be a wing tip a few metres thick and its position can lie outside of it
  local h=hull(e) if not h then return where(e) end local p,b,q={},{},{} e.a:GetActorBounds(true,p,b,false) p=vec(p) pcall(function() if h:GetClosestPointOnCollision(p,q,FName('None'))>0 and q.X then p=vec(q) end end) return p
 end
+-- Whom the burst can aim at: enemies within 8 km that are within 25 degrees of the nose themselves, or whose meeting point with a slug is, so that aiming ahead by hand works as well as aiming at the enemy.
+local function inAim(o,f,from)            -- a list of {the enemy, the direction to its meeting point, degrees from the nose to the nearer of the two}
+ local L={} for _,e in ipairs(inFront(300,40,SLUG_REACH,true)) do local to=meet(e,from,SLUG_SPEED) local x=math.deg(math.acos(math.min(1,math.max(dot(unit(sub(to,o)),f),dot(unit(sub(where(e),o)),f))))) if x<25 then L[#L+1]={e,unit(sub(to,from)),x} end end return L
+end
 -- The burst takes the hull that the nose points at, within hull_aim degrees, whether its turrets still stand or not.
 local function aimHull(o,f)
  if CFG.hull_aim<=0 then return end refresh() local best,bd for _,L in ipairs{S.hulls,S.list} do for _,e in ipairs(L) do if strikable(e) and hull(e) then
   local d=len(sub(where(e),o)) local near=1000+d*math.tan(math.rad(CFG.hull_aim)) local gap,x=pass(e,o,f,SLUG_REACH,near) if gap<near and x>0 and (not bd or x<bd) then best,bd=e,x end end end end
  return best and {e=best,at=middle(best)}
 end
--- An enemy gets up to twice the slugs it should take, in case some miss. A slug that is left over, or has nobody in reach, joins a cone: the first slug of the burst flies along the nose, the others evenly around it.
+-- Without the aim assist every slug flies to where the nose points: they start 30 m below it and cross the line of the nose at the distance of the enemy that the nose is on, or leads, within 5 degrees, whoever is selected; at 3 km without one.
+-- With it, an enemy gets up to twice the slugs it should take, in case some miss. A slug that is left over, or has nobody in reach, joins a cone: the first slug of the burst flies along the nose, the others evenly around it.
 local function noseShot(i,turn)
  local c=current() local o,f=vec(S.pawn:K2_GetActorLocation()),nose() local from=below(along(o,f,1500)) local d
- local aim=aimHull(o,f) if aim then local v=sub(lead(from,aim.at,aim.e.v,SLUG_SPEED),from) if len(v)<SLUG_REACH and (alive(aim.e) or pierces(from,unit(v),nil,BURST_LIFE)) and share({aim.e},from,slugDamage(),2) then d=unit(v) end end
- if not d then local L,to,near={},{},{} for _,e in ipairs(inFront(300,40,nil,true)) do local v=sub(meet(e,from,SLUG_SPEED),from) local a=unit(v)
-   local x=math.deg(math.acos(math.min(1,math.max(dot(unit(sub(along(from,v,1),o)),f),dot(unit(sub(where(e),o)),f))))) if len(v)<SLUG_REACH and x<25 then L[#L+1]=e to[e]=a near[e]=e==c and 2 or 1+math.max(0,1-x/6) end end   -- x: degrees from the nose to the enemy or to the point where the slug meets it, whichever is nearer. So aiming ahead by hand works as well as aiming at the enemy
+ if not CRIMSON.aim then local far,b=300000,math.cos(math.rad(5)) for _,e in ipairs(inFront(300,40,nil,true)) do local v=sub(meet(e,from,SLUG_SPEED),o) local x=dot(unit(v),f) if x>b then far,b=math.max(30000,len(v)),x end end d=unit(sub(along(o,f,far),from)) end
+ local aim=not d and aimHull(o,f) if aim then local v=sub(lead(from,aim.at,aim.e.v,SLUG_SPEED),from) if (alive(aim.e) or pierces(from,unit(v),nil,BURST_LIFE)) and share({aim.e},from,slugDamage(),2) then d=unit(v) end end
+ if not d then local L,to,near={},{},{} for _,q in ipairs(inAim(o,f,from)) do local e=q[1] L[#L+1]=e to[e]=q[2] near[e]=e==c and 2 or 1+math.max(0,1-q[3]/6) end
   local e=share(L,from,slugDamage(),2,near) d=e and to[e] end
  if not d and i>0 then local r=math.tan(math.rad(CFG.railgun_cone)) local q=turn+i*2*math.pi/(CFG.railgun_slugs-1) d=unit(along(along(f,vec(S.pawn.ThirdPersonModel:GetRightVector()),r*math.cos(q)),vec(S.pawn.ThirdPersonModel:GetUpVector()),r*math.sin(q))) end
  d=d or f local a=slug(from,d,slugDamage(),BURST_LIFE) trail(from,d,a) if S.od then S.od.splitSlug(S,a,from) end
@@ -345,9 +350,9 @@ local function missileTick()
     local u=S.now<m.t+1.5 and m.a.t_Target if u and not valid(u) or u and u:GetAddress()~=e.u:GetAddress() then m.a.t_Target=e.u m.a.t_TargetAvail=true end   -- the launcher sets its own target after the launch
     local rel=sub(spot(e),m.here) local old=m.rel or rel local dt=m.rel and S.now-m.at or 0 m.rel,m.at=rel,S.now
     local step=sub(rel,old) local k=dot(step,step) k=k>0 and math.max(0,math.min(1,-dot(old,step)/k)) or 1   -- closest point since the last tick
-    local gap=hull(e) and off(e,m.here) local leaves=gap and m.gap and gap>m.gap and m.gap<fuse(dt) m.gap=gap or nil   -- it flies past a hull; one that strikes it is a case for touched()
+    local gap=hull(e) and off(e,m.here) local leaves=gap and m.gap and gap>m.gap and m.gap<fuse(dt) m.gap=gap or nil local skim=leaves and place(m.skim) m.skim=gap and m.pos   -- it flies past a hull; one that strikes it is a case for touched(). skim: where it was nearest
     if not m.armed then m.armed=S.now+(dot(rel,m.dir)>0 and 0 or 0.3) end   -- the fuse waits 0.3 s if the target is behind at the start: every missile would explode at the aircraft's tail
-    if S.now>=m.armed and (leaves or len(along(old,step,k))<fuse(dt) and (k<1 or len(rel)<1500)) then table.remove(S.missiles,i) missileHit(e,leaves and m.here or sub(spot(e),along(old,step,k))) m.a:ForceExplosion()
+    if S.now>=m.armed and (leaves or len(along(old,step,k))<fuse(dt) and (k<1 or len(rel)<1500)) then table.remove(S.missiles,i) missileHit(e,skim or sub(spot(e),along(old,step,k))) m.a:ForceExplosion()
     elseif CFG.missile_turn>0 then steer(m,m.aim and along(rel,m.aim,1) or rel,step,dt,CFG.missile_turn) end
    end
   end
@@ -587,11 +592,11 @@ local function allReady()                  -- every weapon, both sphere types, t
  for k=1,math.min(4,S.pawn.w_WeaponInventory:GetArrayNum()) do readySlot(k) end
  S.ready={sphere=S.now,railsphere=S.now} S.flareAt=S.now S.moduleAt=nil if S.pawn.g_SelectedModule==FLARES then S.pawn.ModuleReady=true S.wasReady=true end
 end
--- An overload: all reloads run `n` times as fast, the BML-U's `missiles` times, and with `begins` those that are running end at once. n=1: the usual times again.
+-- An overload: all reloads run `n` times as fast, the BML-U's `missiles` times, and with `begins` those that are running end at once. Without `begins` and with n=1: the usual times again.
 local function haste(n,begins,missiles)
  local own={} for _,s in ipairs(slots()) do if s[2]=='missile' then own[s[1]]=missiles end end
  S.haste=n S.usual=S.usual or {} for k=1,S.pawn.w_WeaponInventory:GetArrayNum() do local row=S.pawn.w_WeaponInventory[k] S.usual[k]=S.usual[k] or row[F.reload] row[F.reload]=S.usual[k]/(own[k] or n) end
- if begins then allReady() end if n==1 then S.usual=nil end
+ if begins then allReady() end if not begins then S.usual=nil end
 end
 local function settle()                    -- a reload that allReady() or bothReady() has ended still runs out in the weapon and is then counted a second time. Only existing rows: reading one past the end adds an empty weapon
  if next(S.late) then if S.od then guard('launch',S.od.launch,S) end for k=1,4 do if S.late[k] then readySlot(k) end end end
@@ -635,14 +640,15 @@ local function finish(why,clear)
  if s.od then guard('blast end',OD.endBlasts,s) guard('flak end',OD.endFlak,s) if clear then guard('overdrive end',OD.stop,s) end end
  S=nil local c=s.count log(string.format('ended (%s): phase %d, missile hits %d, railgun bursts %d, spheres %d (%d hits), rail spheres %d (%d slugs), trail hits %d',why,s.phase,c.missileHits,c.burst,c.sphere,c.sphereHits,c.railsphere,c.sphereSlugs,c.trailHits)..(s.od and OD.report(s) or ''))
 end
-CRIMSON.toggle=function(mode) CRIMSON.mode=CRIMSON.mode==mode and 'stock' or mode CRIMSON.notice=os.clock()+4 log(CRIMSON.mode..' from the next flight') end
+CRIMSON.toggle=function(mode) CRIMSON.mode=CRIMSON.mode==mode and 'stock' or mode CRIMSON.said,CRIMSON.notice=nil,os.clock()+4 log(CRIMSON.mode..' from the next flight') end
 
 local held={}                             -- keys are read from the game, so mouse buttons and gamepads work and other windows do not
 local function key(name) local d=false for _,k in ipairs(CFG[name]) do if pc:IsInputKeyDown({KeyName=FName(k)}) then d=true end end local first=d and not held[name] held[name]=d return d,first end
 local function flightKeys()
  for kind,name in pairs{sphere='sphere_keys',railsphere='rail_sphere_keys'} do local d,p=key(name)
-  if p then S.pressed[kind]=S.now elseif S.pressed[kind] then local back=d and S.now-S.pressed[kind]>=0.35 if back or not d then S.pressed[kind]=nil fireSphere(kind,back) end end end   -- pressed briefly: ahead, when it is let go; held: behind
+  if p then S.pressed[kind]=S.now elseif S.pressed[kind] then local back=S.now-S.pressed[kind]>=0.35 if back or not d then S.pressed[kind]=nil fireSphere(kind,back) end end end   -- pressed briefly: ahead, when it is let go; held: behind
  secondModule(key('second_module_keys'))
+ local _,x=key('aim_assist_keys') if x then CRIMSON.aim=not CRIMSON.aim S.reach=nil CRIMSON.said,CRIMSON.notice='ASSIST '..(CRIMSON.aim and 'ON' or 'OFF'),os.clock()+4 log('aim assist '..(CRIMSON.aim and 'on' or 'off')) end
  local d,q=key('next_phase_keys') if q then S.holdAt=S.now elseif not d then S.holdAt=nil end
  if S.phase<#CFG.phase_health then if S.holdAt and S.now-S.holdAt>=1 then S.holdAt=nil nextPhase(true) end
  elseif S.od then if q and S.od.over then S.holdAt=nil S.od.overload(S,false) elseif S.holdAt and S.now-S.holdAt>=0.5 then S.holdAt=nil S.od.overload(S,true) end end
@@ -779,7 +785,7 @@ end
 local function reaches()
  if S.reach and S.now<S.reachAt then return S.reach end S.reachAt=S.now+0.5 local r={} S.reach=r if not unlocked(2) then return r end
  refresh() for _,q in ipairs(slots()) do if q[2]=='rail' then r.rail=q[1] end end
- r.orb=#inFront(1,60)>0 or #pursuers()>0 r.slug=#inFront(1,25,SLUG_REACH,true)>0 or aimHull(vec(S.pawn:K2_GetActorLocation()),nose())~=nil return r
+ r.orb=#inFront(1,60)>0 or #pursuers()>0 local o,f=vec(S.pawn:K2_GetActorLocation()),nose() r.slug=not CRIMSON.aim or #inAim(o,f,o)>0 or aimHull(o,f)~=nil return r
 end
 local function faint(ui,k,on)              -- the entry of slot k, and the large one of the selected weapon when that is the same
  local name=k and ui['WeaponName'..k]:GetText():ToString() local main=on and ui.MainWeaponIndicator:GetText():ToString()==name
@@ -805,6 +811,7 @@ loop(250,function() guard('hud',function()
    local last=S.phase==#CFG.phase_health and has('overload') and #CFG.next_phase_keys>0 local safe=S.guard-S.now local free=safe<=0 and change=='' and not last and not has('beam') and 175 or 0   -- the other entries move to the right end in a phase that has nothing for the key, once the seconds without damage are over
    entry('Key',-128,od and od.empty and string.format('BEAM %d/20',math.floor(od.charge*100)) or safe>0 and string.format('SAFE %d',math.ceil(safe)) or od and (od.offer and (k~='' and k..'OVERLOAD' or 'OVERLOAD OK') or od.wait and string.format('OVERLOAD %d',math.ceil(od.wait)) or od.canEnd and (k~='' and k..'END' or 'END')) or change)
    for i,q in ipairs{{'sphere','sphere_keys','C-ORB '},{'railsphere','rail_sphere_keys','R-ORB '}} do local on=orbs and (nextOne or #CFG[q[2]]>0) entry(q[1],(i==1 and -602 or -437)+free,on and hint(q[2])..q[3]..wait(q[1]) or '',on and nextOne==q[1] and COUNT[q[1]]>0,not r.orb) end
+   line(ui,'CrimsonMk1Assist',15,(orbs and ((nextOne or #CFG.sphere_keys>0) and -630 or #CFG.rail_sphere_keys>0 and -465) or -300)+free,34,CRIMSON.aim and '' or 'ASSIST OFF',WHITE)   -- left of the first entry
    faint(ui,r.rail,not r.slug)
    entry('Module',-272+free,#CFG.second_module_keys>0 and hint('second_module_keys')..(S.pawn.g_SelectedModule==FLARES and (S.armed2 and 'AOA ON' or 'AOA') or 'FLR '..(flares>0 and math.ceil(flares) or 'OK')) or '')   -- the module on the second key
    line(ui,'CrimsonMk1Phase',16,-236,-47,S.od and S.od.over and 'OVERLOAD' or 'PHASE '..S.phase,COLOR[math.min(S.phase,4)])
@@ -815,7 +822,7 @@ loop(250,function() guard('hud',function()
   elseif cockpits then faint(ui) end
   local k=ui:GetFullName() local was=borrowed[k]
   if on then own[k]=was or ui.TextBlock_157:GetText():ToString()
-   put(ui.TextBlock_157,'NEXT: '..LABEL[CRIMSON.mode]) ui.CooldownIndicator:SetVisibility(2)
+   put(ui.TextBlock_157,CRIMSON.said or 'NEXT: '..LABEL[CRIMSON.mode]) ui.CooldownIndicator:SetVisibility(2)
   elseif was then put(ui.TextBlock_157,was) ui.CooldownIndicator:SetVisibility(0) end
  end end
  if S or cockpits then cockpits=S~=nil for _,ui in ipairs(FindAllOf('UI_HUDOverall_C') or {}) do if valid(ui) then cockpit(ui) end end end

@@ -23,7 +23,7 @@ A UE4SS script mod for **Project Wingman** 2.1.1A. Your PW-Mk.I gets the weapons
 2. Copy the `CrimsonMk1` folder from the zip into `ProjectWingman\Binaries\Win64\ue4ss\Mods`.
 3. Choose the PW-Mk.I in the hangar. It is there from the first mission.
 
-The game starts with Crimson, the boss's version, on. `F7` turns it off or on, `F6` Overdrive, from the next flight on. [README.txt](README.txt) describes the weapons, the keys and the main settings, and [config.lua](CrimsonMk1/Scripts/config.lua) explains each setting.
+The game starts with Crimson, the boss's version, on. `F7` turns it off or on, `F6` Overdrive, from the next flight on. In flight, `F5` turns the aim assist of the railgun, the beam and the gun off or on at once. [README.txt](README.txt) describes the weapons, the keys and the main settings, and [config.lua](CrimsonMk1/Scripts/config.lua) explains each setting.
 
 Tested in single-player campaign missions and at the start of Frontline 59 and Conquest, with the keyboard. Gamepad and VR are untested.
 

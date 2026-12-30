@@ -97,9 +97,9 @@ local function smokeTick(s)
 end
 ---------------------------------------------------------------- blasts, shock waves, flak, Cordium spheres and the beam destroy the enemy missiles in them
 local sortMissiles
-local function destroyMissiles(s,hit)     -- those at the places for which hit(place) is true; returns how many
+local function destroyMissiles(s,hit)     -- those for which hit(place,missile) is true; returns how many
  sortMissiles(s) local o,n=s.od,0 for i=#o.threats,1,-1 do local m=o.threats[i]
-  if valid(m) and m.s_launched and m.g_Team~=s.pawn.g_Team and hit(vec(m:K2_GetActorLocation())) then table.remove(o.threats,i) m.g_BaseDamage=0 m:ForceExplosion() n=n+1 end
+  if valid(m) and m.s_launched and m.g_Team~=s.pawn.g_Team and hit(vec(m:K2_GetActorLocation()),m) then table.remove(o.threats,i) m.g_BaseDamage=0 m:ForceExplosion() n=n+1 end
  end return n
 end
 local function clearMissiles(s,at,R) return destroyMissiles(s,function(p) if len(sub(p,at))<R then X.burst(p,1) return true end end) end
@@ -199,7 +199,8 @@ local function launchTick(s) if CFG.orbital_strike then X.launches(1,function(m)
 ---------------------------------------------------------------- gun and beam: which enemy they bend to
 local function angle(a,b) return math.acos(math.max(-1,math.min(1,dot(unit(a),b)))) end
 local function aim(s,from,f,far,cone,at,peek)  -- the one nearest to the nose f within `cone` degrees and `far` metres. at(e): where to point for it; peek: only a look, which leaves the target that is held as it is
- local o=s.od local best,bd,d cone=math.rad(cone) local keep=s.now-(o.aimed or -9)<0.3 and o.aim
+ local o=s.od if not CRIMSON.aim then if not peek then o.aim=nil end return end   -- aim assist off: everything goes where the nose points
+ local best,bd,d cone=math.rad(cone) local keep=s.now-(o.aimed or -9)<0.3 and o.aim
  local sight,circle=s.pawn.Gunsight if at and valid(sight) and sight:IsVisible() then circle=X.current() end   -- the game's lead circle, which the pilot lays over the selected target, is made for the stock shells, which are half as fast: doing so counts as aiming at that target too
  for _,e in ipairs(s.list) do if alive(e) then local v=sub(where(e),from) if len(v)<far*100 then local a,w=angle(v,f),v
   if at and (a<cone*4 or e==circle) then w=sub(at(e),from) a=math.min(a,angle(w,f),e==circle and angle(sub(vec(sight:K2_GetComponentLocation()),from),unit(v)) or 9) end
@@ -209,14 +210,16 @@ end
 
 ---------------------------------------------------------------- gun: without the beam, the game's own shells fly faster and flat, lead the target and come from more barrels
 local BARRELS={{260,190,-20},{260,-190,-20},{120,330,-20},{120,-330,-20}}   -- beside the two ports of the nose, in the aircraft's axes
+-- With the aim assist off the shells keep the game's own speed and drop, for which its lead circle is made.
+local function stockSpeed(s) return 101000+s.pawn['p_Current forward speed'] end
 local MIDDLE={260,0,-70}                   -- under the nose: the last barrel of an odd number, so that the burst stays even
 function OD.gun(s,a)                      -- a: the shell that the game has just fired from one of the two ports
- s.busy=math.max(s.busy,s.now+1) X.refresh() local o=s.od local p,f=nose(s) local from=vec(a:K2_GetActorLocation()) local speed=CFG.gun_speed*100
+ s.busy=math.max(s.busy,s.now+1) X.refresh() local o=s.od local p,f=nose(s) local from=vec(a:K2_GetActorLocation()) local free=not CRIMSON.aim local speed=free and stockSpeed(s) or CFG.gun_speed*100
  local e,d=aim(s,from,f,CFG.gun_range,CFG.gun_assist,function(x) return X.meet(x,from,speed) end) d=d or f
  local at=e and along(from,d,len(sub(where(e),from))) or along(p,f,math.max(CFG.gun_range,1000)*100)   -- where the barrels converge
- local pierce=o.over and X.pierces(from,d,speed) or false
- local function set(b) b.g_BaseDamage=CFG.gun_damage*(o.over and CFG.overload_power or 1) b.ProjectileSpeed=CFG.gun_speed*3.6 b.Drop=false b.PenetrateImmunity=pierce end
- set(a) a.ProjectileSpeed=(speed-s.pawn['p_Current forward speed'])*0.036   -- the game adds the aircraft's own speed to its shell, not to those that the script adds
+ local pierce=o.over and X.pierces(from,d,speed,nil,free) or false
+ local function set(b) b.g_BaseDamage=CFG.gun_damage*(o.over and CFG.overload_power or 1) b.PenetrateImmunity=pierce if free then if b~=a then b.ProjectileSpeed=speed*0.036 end else b.ProjectileSpeed=CFG.gun_speed*3.6 b.Drop=false end end
+ set(a) if not free then a.ProjectileSpeed=(speed-s.pawn['p_Current forward speed'])*0.036 end   -- the game adds the aircraft's own speed to its shell, not to those that the script adds
  a:K2_SetActorRotation(rot(unit(sub(at,from))),true) s.count.shells=s.count.shells+1
  local n=now(s,'gun_barrels') if n<2 then return end
  local r=vec(s.pawn.ThirdPersonModel:GetRightVector()) local side=dot(sub(from,p),r)   -- the other port, then the barrels beside them
@@ -248,10 +251,11 @@ local function jump(s,lit,far,burning)    -- lit: the spheres or enemies it jump
  local b=pulse(s,l.at,where(x.e),6,0.25,0.3,0.15,{l.q,x.e}) tint(b,hue(s)) if X.hurt(x.e,CFG.split_damage,true) then s.count.splitHits=s.count.splitHits+1 X.burst(where(x.e),1) end end end
 end
 local beamHit
-local function beamWall(s,from,d,old)     -- the beam against missiles: whatever it has swept over since the last tick, when it left from old[1] in the direction old[2]
+local function beamWall(s,from,d,old,dt)     -- the beam against missiles: whatever it has swept over or has flown through it since the last tick, when it left from old[1] in the direction old[2]
  local near,far=1500+1500*s.od.width,reach(s)*100 local from0,d0=old and X.place(old[1]) or from,old and old[2] or d
- s.count.burnt=s.count.burnt+destroyMissiles(s,function(p)
-  local v=sub(p,from) local k=dot(v,d) if k<=0 or k>=far then return false end local a=along(v,d,-k) local w=sub(p,from0) local step=sub(along(w,d0,-dot(w,d0)),a) local q=dot(step,step)   -- a: from the beam to the missile, a+step: the same one tick ago
+ s.count.burnt=s.count.burnt+destroyMissiles(s,function(p,m)
+  local was=old and along(p,vec(m:GetActorForwardVector()),-dt*math.min(m.p_CurrentForwardSpeed,X.missileTop)) or p   -- where the missile was one tick ago
+  local v=sub(p,from) local k=dot(v,d) if k<=0 or k>=far then return false end local a=along(v,d,-k) local w=sub(was,from0) local step=sub(along(w,d0,-dot(w,d0)),a) local q=dot(step,step)   -- a: from the beam to the missile, a+step: the same one tick ago
   return len(q>0 and along(a,step,math.max(0,math.min(1,-dot(a,step)/q))) or a)<near end)
 end
 local function beamEnd(s)                 -- with the damage that is still due
@@ -289,7 +293,7 @@ local function beamTick(s,dt)
   local width,colour=now(s,'beam_width')*(o.over and 1.5 or 1),hue(s) if o.beam and (o.width~=width or o.hue~=colour) then beamOff(s) end
   local old=valid(o.beam) and o.last if not valid(o.beam) then o.width,o.hue=width,colour o.beam=pulse(s,from,along(from,d,reach(s)*100),drawn(width)) attach(s,o.beam,e~=nil) o.onto=e~=nil tint(o.beam,colour,0) end   -- without the glow: as a bead it would stand before the nose
   if o.onto~=(e~=nil) then o.onto=e~=nil o.beam.RootComponent:SetAbsolute(false,o.onto,false) end
-  beamWall(s,from,d,old) o.last={X.fix(from),d}
+  beamWall(s,from,d,old,dt) o.last={X.fix(from),d}
   local near=len(sub(eye(s) or p,from))/3740   -- the camera's distance, 1 = the outside view's
   o.beam:K2_SetActorLocationAndRotation(along(from,d,-700),face(s,from,d),false,{},true) o.beam:SetLifeSpan(1)
   o.beam.BeamWidth=drawn(width)*(near<0.6 and near/2 or math.min(1,near))*(o.over and 1 or 0.5+0.5*math.min(1,o.charge/0.2))   -- narrower over the last fifth of the charge: it is about to end
@@ -315,8 +319,10 @@ local function markTick(s)
  X.refresh() local far=beam and reach(s) or CFG.gun_range local near=false
  for _,e in ipairs(s.list) do if e.d<far*130 then near=true break end end if not near then o.look=s.now+0.5 return mark(s,false) end s.busy=math.max(s.busy,s.now+0.6)   -- nobody near: the next look, which scans all units, can wait
  local p,f=nose(s) local from=along(p,f,beam and 1500 or 0) local hit=aim(s,from,f,far,beam and CFG.beam_assist or CFG.gun_assist,not beam and function(x) return X.meet(x,from,CFG.gun_speed*100) end or nil,true)~=nil
- if not hit then local r=beam and 1500+1500*now(s,'beam_width')*(o.over and 1.5 or 1) or 3000 for _,e in ipairs(s.list) do if alive(e) then local d
-  if beam or X.hull(e) then d=X.pass(e,from,f,far*100,r) else local v=sub(X.meet(e,from,CFG.gun_speed*100),from) local k=dot(v,f) d=k>0 and k<far*100 and len(along(v,f,-k)) or r end if d<r then hit=true break end end end end   -- straight ahead, without bending: the width of the beam close by, and the sides of a ship
+ if not hit then local r=beam and 1500+1500*now(s,'beam_width')*(o.over and 1.5 or 1) or 3000 local speed=CRIMSON.aim and CFG.gun_speed*100 or stockSpeed(s) for _,e in ipairs(s.list) do if alive(e) then local d
+  if beam or CRIMSON.aim and X.hull(e) then d=X.pass(e,from,f,far*100,r)
+  else local v=sub(X.meet(e,from,speed),from) local fall=CRIMSON.aim and 0 or 1800*(len(v)/speed)^2   -- fall: by which a stock shell has dropped when it gets there
+   if X.hull(e) then d=X.pass(e,from,unit({X=f.X*len(v),Y=f.Y*len(v),Z=f.Z*len(v)-fall}),far*100,r) else v.Z=v.Z+fall local k=dot(v,f) d=k>0 and k<far*100 and len(along(v,f,-k)) or r end end if d<r then hit=true break end end end end   -- straight ahead, without bending: the width of the beam close by, and the sides of a ship
  mark(s,hit)
 end
 

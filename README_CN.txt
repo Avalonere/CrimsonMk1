@@ -1,5 +1,5 @@
 CRIMSON MK.I —— 最终 BOSS 的 PW-Mk.I，另附 Overdrive 版本
-Version 1.5.0，适用于《僚机计划》（Project Wingman）2.1.1A
+Version 1.6.0，适用于《僚机计划》（Project Wingman）2.1.1A
 
 让你的 PW-Mk.I 拥有最终 BOSS 的武器、阶段和血量，或者换上一套更夸张的自创武装。
 本模组是 UE4SS 脚本，不修改任何游戏文件，也不影响其他飞机。
@@ -160,6 +160,12 @@ Version 1.5.0，适用于《僚机计划》（Project Wingman）2.1.1A
   N / 鼠标侧键   你没有装备的那个模块：热诱弹（每 7 秒一次），或者攻角限制器（按住生效）。
                  原来的模块键照常控制你装备的那个，所以两个模块都能用。
   K，按住 1 秒   放弃当前这管血，进入下一阶段。Overdrive 另见上面的“主动换阶段”和第 4 阶段的 OVERLOAD。
+  F5             飞行中按下，关闭或开启瞄准辅助，立即生效。开启时，RG、碳铀光束和 Overdrive 的机炮会自动瞄准。
+                 关闭后，机头指哪里就打哪里：
+                   RG         6 发弹丸全部沿机头方向飞出，不再散开
+                   碳铀光束   不再朝目标偏转
+                   机炮       弹速和下坠恢复为原版，正好和游戏的提前量光圈一致：用光圈套住敌人就能打中
+                 制导导弹、ORS、两种球和所有自动开火的武器不受影响。
   F6、F7         选择版本（见上文）
 
 【阶段和血量】（两个版本相同）
@@ -191,6 +197,9 @@ Version 1.5.0，适用于《僚机计划》（Project Wingman）2.1.1A
                  或者身后 4 公里以内的敌机。
                  变暗时照样可以发射。
                  Overdrive 中，屏幕中央的绿色机头标志变成橙色，表示现在开火，光束或机炮就能打中敌人。
+                 关闭瞄准辅助后，RG 不会变暗。
+  F5 提示        模块名的位置会显示 4 秒 ASSIST OFF（已关闭）或 ASSIST ON（已开启）。
+                 关闭期间，血条下方那行的最左边一直显示 ASSIST OFF。
   F6 / F7 提示   飞行中按下后，模块名的位置会显示 4 秒 NEXT: CRMSN（Crimson）、OVDRV（Overdrive）
                  或 STOCK（原版），也就是下一次出击的版本。
 
@@ -201,6 +210,7 @@ Version 1.5.0，适用于《僚机计划》（Project Wingman）2.1.1A
     damage_scale=1             Crimson 四种 BOSS 武器的总伤害倍率。每种武器的伤害在它上面几行设置；想用 BOSS 的原始伤害，
                                就填 missile_damage=2.5、slug_damage=10、sphere_damage=2、trail_damage=3。
                                Overdrive 有自己单独的 damage_scale
+    aim_assist=false           启动游戏时瞄准辅助是关闭的，仍然可以按 F5 切换
     unlock_all_weapons=true    第 1 阶段起就能用所有 BOSS 武器，每次发射 30 枚导弹
     unlock_aircraft=false      PW-Mk.I 要通关后按原价购买（征服模式同样），前线-59 里没有
     unlock_mercenary=false     佣兵难度要通关后才能选
