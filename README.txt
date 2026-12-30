@@ -1,5 +1,5 @@
 CRIMSON MK.I - the final boss's PW-Mk.I, and an Overdrive version
-Version 1.6.0, for Project Wingman 2.1.1A
+Version 1.6.1, for Project Wingman 2.1.1A
 
 Your PW-Mk.I gets the weapons, phases and health of the final boss, or a fan-made loadout that goes further. The mod
 is a UE4SS script. It changes no game files, and it leaves every other aircraft alone.
@@ -34,6 +34,11 @@ MERCENARY DIFFICULTY
   The difficulty menu offers Mercenary from your first campaign on, with any aircraft; the stock game does so only after
   you have finished one. The boss's health and weapons in this mod are those of that difficulty. The mission modifiers
   still need a finished campaign. unlock_mercenary=false in config.lua leaves the menu as it is.
+  Recommended: play both versions on Mercenary. The weapons are tuned against its enemies, so the lower difficulties
+  will feel easy. If Mercenary is too easy as well and you have finished the campaign, add the modifiers Double Time
+  (twice the enemy fighters) and Ace Training (enemies of the highest rank): most of these weapons are made for many
+  targets. Without modifiers, turn the aim assist off with F5, or enter smaller health bars in config.lua, for example
+  phase_health={500,500,500,375}, the boss's own on Hard.
   Two campaign missions follow straight on from the one before, without a hangar. You keep the aircraft you chose for
   that one, so the PW-Mk.I carries over.
 
@@ -55,6 +60,9 @@ CRIMSON WEAPONS
                    Enemies locked on the HUD come first if they are in reach. Each gets as many as should destroy it,
                    allowing for some that miss. The selected target and the next enemies ahead get the rest, also
                    without a lock.
+                   One target takes full damage from the first 10 missiles of a shot and a quarter from each further
+                   one; for railgun spheres it is 6 slugs of a salvo. No fighter or bomber needs that many, but against
+                   a boss use the RG or, in Overdrive, the beam and the ORS as well. This holds for both versions.
                    Missiles whose target is gone turn to another one. They lock on up to 9 km away, like the
                    stock BML-U, and fly for 14 s. 5 s reload, 50 shots in phase 1 and 200 from phase 2.
   RG               From phase 2. After a second of charging, a burst of 6 railgun slugs that lead your target. 5.3 s
@@ -181,7 +189,8 @@ PHASES AND HEALTH (both versions)
   In Crimson, use K: phase 1 has the stock railgun and half the missiles, and in an ordinary mission enemy fire may
   never empty the first bar. For everything from take-off, set unlock_all_weapons=true or fly Overdrive.
   Each bar holds 750 health, the boss's value on Mercenary. On Easy, Normal and Hard he has 250, 400 and 500, and less
-  in phase 4. The stock aircraft has 100.
+  in phase 4. The stock aircraft has 100. phase_health in config.lua sets the four bars; Overdrive's overload and the
+  health for kills adapt to the last one.
   The aircraft shows its phase: the afterburner burns gold, then orange, red and crimson, and grows to twice its length.
   From phase 2 a glow lights the tail and the cockpit, amber at first and crimson in the end. In phase 4 the aircraft
   trails smoke. A phase change comes with a burst of light at both fins, an explosion on the airframe and a burst of
@@ -219,6 +228,7 @@ SETTINGS
     damage_scale=1             all of Crimson's boss weapons times this. The values just above it set each weapon; for
                                the boss's own damage per hit enter missile_damage=2.5, slug_damage=10,
                                sphere_damage=2 and trail_damage=3. Overdrive has a damage_scale of its own
+    extra_hit_share=1          full damage also when a BML-U shot or a salvo of railgun spheres all hits one target
     aim_assist=false           the aim assist is off when the game starts; F5 still switches it
     unlock_all_weapons=true    every boss weapon from phase 1, with 30 missiles per shot
     unlock_aircraft=false      the PW-Mk.I only after the campaign, at its price, also in Conquest, and not in

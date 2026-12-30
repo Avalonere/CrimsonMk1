@@ -27,7 +27,8 @@ return {
  aim_assist_keys={'F5'},                          -- on or off in flight, at once　飞行中开关，立即生效
 
  -- The boss has four health bars; losing one starts the next phase and unlocks more weapons.
- -- 750 is the boss's own value on Mercenary difficulty.
+ -- 750 is the boss's own value on Mercenary difficulty; on Hard he has {500,500,500,375}, on Normal {400,400,400,200}, on Easy {250,250,250,125}. The stock aircraft has 100.
+ -- Overdrive's overload and the health for kills adapt to the last bar.　过载的消耗和击坠回血会按最后一管血量自动调整。
  phase_health={750,750,750,750},
  unlock_all_weapons=false,                        -- true: every weapon works from phase 1, with the last phase's missile count　第 1 阶段起就能用全部武器
  phase_look=true,                                 -- glow and engine flame show the phase, and a phase change brings a burst of light, an explosion, vapour and a wider view
@@ -43,6 +44,8 @@ return {
  missile_fuse=30,                                 -- metres from the target at which a micro-missile explodes; up to 25 more at a low frame rate
  missile_turn=45,                                 -- degrees per second a micro-missile turns towards its target from 1 s after the launch, up to twice as fast when it would miss otherwise, in place of the game's own guidance; 0 = leave it to the game
 
+ missile_full_hits=10, slug_full_hits=6, extra_hit_share=0.25,   -- one target takes full damage from this many missiles of a BML-U shot, and from this many slugs of a salvo of railgun spheres, and this share of it from each further one; 1 = always full. Fighters and bombers need fewer, so only a boss notices
+                                                  -- 同一目标只承受 BML-U 一次发射的前 10 枚导弹、轨道炮球一轮的前 6 发弹丸的全额伤害，之后每发只有四分之一；1 = 始终全额
  missile_count={15,30,30,30},                     -- per shot, by phase: the boss has a second launcher from phase 2 on; a single number applies to all phases
  missile_reload=5, missile_ammo={50,200},         -- the boss pauses 4 to 9 s. Shots in phase 1, and the new stock that comes with the second launcher in phase 2; a single number is one stock for all phases
  railgun_slugs=6,  railgun_reload=5.3, railgun_ammo=120,     -- the burst replaces the stock railgun from phase 2
@@ -99,9 +102,9 @@ return {
   beam_seconds={4,5,6,8}, beam_recharge={8,7,6,4},               -- full charge lasts / returns in
   -- Overload: in the last phase, holding the next-phase key for 0.5 s burns the health bar for the values below; pressing it again after 3 s ends that.
   overload_power=2, overload_range=6000,                         -- the damage of beam and gun times this, and the beam's range; the beam needs no charge, the gun no ammunition, and its shells go through the protection of hulls
-  overload_cost=30, overload_floor=0.5,                          -- health per second, and the share of the health bar at which it ends
+  overload_cost=30, overload_floor=0.5,                          -- health per second of a bar of 750, more or less in proportion if phase_health gives the last bar another size; and the share of the bar at which it ends
   overload_reload=10,                                            -- seconds from its end until the next one
-  kill_health=0.1,                                               -- in the last phase: health for every point of score that a unit you destroy is worth. Fighter 250 points, turret 150, vehicle 100; 0 = none
+  kill_health=0.1,                                               -- in the last phase, likewise for a bar of 750: health for every point of score that a unit you destroy is worth. Fighter 250 points, turret 150, vehicle 100; 0 = none
   overload_haste=3,                                              -- every weapon and the flares are ready at once and reload this many times as fast
   overload_missile_haste=2,                                      -- the same for the BML-U, whose missiles cost frame time while they are in the air
   overload_turn=1.25, overload_thrust=2.5,                       -- turn rate and acceleration of the aircraft times this; 1 = as usual

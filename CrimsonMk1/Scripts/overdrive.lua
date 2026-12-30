@@ -176,7 +176,7 @@ local function strike(s,e,n)              -- n: only so many slugs, without the 
  for i=1,count do X.later(0.6+i*0.15,function()
   if e and alive(e) then q.at=X.fix(where(e)) end local e=e and strikeTarget(s,e,q.at) local at=e and where(e) or X.place(q.at)
   local r=X.randomDir() local from={X=at.X+r.X*4000,Y=at.Y+r.Y*4000,Z=at.Z+top}
-  local a=X.slug(from,unit(sub(e and X.meet(e,from,X.slugSpeed) or at,from)),CFG.strike_damage,math.max(5,top/X.slugSpeed+1)) X.noTrace(a) OD.splitSlug(s,a,from)
+  local a=X.slug(from,unit(sub(e and X.meet(e,from,X.slugSpeed) or at,from)),CFG.strike_damage,math.max(5,top/X.slugSpeed+1)) X.noTrace(a) OD.splitSlug(s,a,from,nil,top/X.slugSpeed+2)
   if e then s.od.slugs[#s.od.slugs+1]={a=a,e=e,q=q,t=s.now+top/X.slugSpeed+0.5} end
  end) end
 end
@@ -203,7 +203,7 @@ local function aim(s,from,f,far,cone,at,peek)  -- the one nearest to the nose f 
  local best,bd,d cone=math.rad(cone) local keep=s.now-(o.aimed or -9)<0.3 and o.aim
  local sight,circle=s.pawn.Gunsight if at and valid(sight) and sight:IsVisible() then circle=X.current() end   -- the game's lead circle, which the pilot lays over the selected target, is made for the stock shells, which are half as fast: doing so counts as aiming at that target too
  for _,e in ipairs(s.list) do if alive(e) then local v=sub(where(e),from) if len(v)<far*100 then local a,w=angle(v,f),v
-  if at and (a<cone*4 or e==circle) then w=sub(at(e),from) a=math.min(a,angle(w,f),e==circle and angle(sub(vec(sight:K2_GetComponentLocation()),from),unit(v)) or 9) end
+  if at and (a<math.max(cone*4,0.5) or e==circle) then w=sub(at(e),from) a=math.min(a,angle(w,f),e==circle and angle(sub(vec(sight:K2_GetComponentLocation()),from),unit(v)) or 9) end
   if a<cone then if e==keep then a=a-math.rad(CFG.beam_hold) end if not bd or a<bd then best,bd,d=e,a,unit(w) end end end end end
  if not peek then o.aim,o.aimed=best,s.now end return best,d     -- the target it burns already wins by beam_hold degrees
 end
@@ -231,7 +231,8 @@ local function gunTick(s)                 -- an overload uses no ammunition
 end
 
 ---------------------------------------------------------------- Cordium beam: replaces the gun
-local function floorOf(s) return math.max(1,CFG.overload_floor*s.full) end   -- the health at which an overload ends
+local function perBar(s) return s.full/750 end   -- overload_cost and kill_health are meant for a bar of 750: with a smaller one an overload lasts as long and a kill fills the same share of it
+local function floorOf(s) return math.max(math.min(1,0.2*s.full),CFG.overload_floor*s.full) end   -- the health at which an overload ends
 local function reach(s) return s.od.over and CFG.overload_range or CFG.beam_range end
 local function beamOff(s,at_once)         -- it fades within 0.15 s
  local o=s.od local b=o.beam o.beam=nil if not valid(b) then return end if at_once then b:K2_DestroyActor() return end
@@ -255,8 +256,10 @@ local function beamWall(s,from,d,old,dt)     -- the beam against missiles: whate
  local near,far=1500+1500*s.od.width,reach(s)*100 local from0,d0=old and X.place(old[1]) or from,old and old[2] or d
  s.count.burnt=s.count.burnt+destroyMissiles(s,function(p,m)
   local was=old and along(p,vec(m:GetActorForwardVector()),-dt*math.min(m.p_CurrentForwardSpeed,X.missileTop)) or p   -- where the missile was one tick ago
-  local v=sub(p,from) local k=dot(v,d) if k<=0 or k>=far then return false end local a=along(v,d,-k) local w=sub(was,from0) local step=sub(along(w,d0,-dot(w,d0)),a) local q=dot(step,step)   -- a: from the beam to the missile, a+step: the same one tick ago
-  return len(q>0 and along(a,step,math.max(0,math.min(1,-dot(a,step)/q))) or a)<near end)
+  local v,w=sub(p,from),sub(was,from0) local k,k0=dot(v,d),dot(w,d0) local t0,t1=0,1   -- k, k0: how far along the beam it is, and was. t0 to t1: the part of the tick in which it is between the beam's two ends
+  for _,q in ipairs{{k0,k},{far-k0,far-k}} do local x,y=q[1],q[2] if x<=0 and y<=0 then return false elseif x<=0 then t0=math.max(t0,x/(x-y)) elseif y<=0 then t1=math.min(t1,x/(x-y)) end end if t0>t1 then return false end
+  local a=along(w,d0,-k0) local step=sub(along(v,d,-k),a) local q=dot(step,step)   -- a: from the beam to the missile one tick ago, a+step: the same now
+  return len(along(a,step,q>0 and math.max(t0,math.min(t1,-dot(a,step)/q)) or t1))<near end)
 end
 local function beamEnd(s)                 -- with the damage that is still due
  local o=s.od if not o.beam then return end if o.burn>0 and o.last then X.refresh() beamHit(s,X.place(o.last[1]),o.last[2],o.burn) end o.burn=0 beamOff(s)
@@ -274,9 +277,9 @@ local function split(s,from,d)            -- the beam: again and again while it 
   local at=vec(q.a:K2_GetActorLocation()) local v=sub(at,from) local k=math.max(0,math.min(reach(s)*100,dot(v,d))) if len(along(v,d,-k))<r then lit[#lit+1]={q=q,at=at,r=r,n=0} end end end
  if #lit>0 then o.split=s.due(o.split,CFG.split_reload) jump(s,lit) end
 end
-function OD.splitSlug(s,a,from,many) if X.has('splitting') then s.od.rails[#s.od.rails+1]={a=a,at=X.fix(from),t=s.now,hit={},many=many} end end   -- many: one of the 45 of a railgun sphere salvo
+function OD.splitSlug(s,a,from,many,life) if X.has('splitting') then s.od.rails[#s.od.rails+1]={a=a,at=X.fix(from),stop=s.now+math.max(16,life or 0),hit={},many=many} end end   -- many: one of the 45 of a railgun sphere salvo
 local function railTick(s)                -- a slug: once per sphere, as it flies in; of the many slugs of a salvo one every split_reload seconds. g.at: its place at the last tick
- for i=#s.od.rails,1,-1 do local g=s.od.rails[i] if s.now-g.t>16 or not valid(g.a) then table.remove(s.od.rails,i)
+ for i=#s.od.rails,1,-1 do local g=s.od.rails[i] if s.now>g.stop or not valid(g.a) then table.remove(s.od.rails,i)
   else local from,to=X.place(g.at),vec(g.a:K2_GetActorLocation()) g.at=X.fix(to) local way=sub(to,from) local w=dot(way,way)
    if w>0 then for _,q in ipairs(s.spheres) do local r=valid(q.a) and not g.hit[q] and X.sphereRadius(q) or 0 if r>0 then
     local at=vec(q.a:K2_GetActorLocation()) local v=sub(at,from) local k=math.max(0,math.min(1,dot(v,way)/w)) if len(along(v,way,-k))<r then g.hit[q]=true if not g.many or s.now>=(q.split or 0) then if g.many then q.split=s.due(q.split or 0,CFG.split_reload) end s.count.splits=s.count.splits+1 jump(s,{{q=q,at=at,r=r,n=0}}) end end end end end   -- w=0: it lies on the ground
@@ -379,7 +382,7 @@ end
 
 ---------------------------------------------------------------- overload: in the last phase the next-phase key burns the last health bar for everything the aircraft has
 local LEAST=3                             -- seconds that an overload lasts at least, and needs health for
-local function enough(s) return s.hp>floorOf(s) and s.hp>=floorOf(s)+LEAST*CFG.overload_cost end
+local function enough(s) return s.hp>floorOf(s) and s.hp>=floorOf(s)+LEAST*CFG.overload_cost*perBar(s) end
 local function agile(s,on)                 -- an overload's faster turns and stronger engine. The game takes the turn rate from CurrentTurnSpeed, which is three times OriginalTurnSpeed while the AoA limiter is in action and climbs back to that after it
  local o,p=s.od,s.pawn if (o.stock~=nil)==on then return end local q=o.stock or {p.OriginalTurnSpeed,p.l_Acceleration} o.stock=on and q or nil
  local turn=q[1]*(on and math.max(0.1,CFG.overload_turn) or 1) p.CurrentTurnSpeed=p.CurrentTurnSpeed*turn/p.OriginalTurnSpeed p.OriginalTurnSpeed=turn p.l_Acceleration=q[2]*(on and CFG.overload_thrust or 1)
@@ -392,13 +395,13 @@ local function overload(s,on)
 end
 local function killTick(s)                -- in the last phase the units you destroy give health, by the game's own count and score
  local o=s.od if not valid(o.game) then o.game=FindFirstOf('WingmanInstance_C') if not valid(o.game) then return end end
- local k,p=o.game.STAT_KillsTemp,o.game.AccumulatedScore if s.last and o.kills and k>o.kills and p>o.points and s.hp>0 then local h=math.min(s.full,s.hp+(p-o.points)*CFG.kill_health) s.count.healed=s.count.healed+h-s.hp s.hp=h end
+ local k,p=o.game.STAT_KillsTemp,o.game.AccumulatedScore if s.last and o.kills and k>o.kills and p>o.points and s.hp>0 then local h=math.min(s.full,s.hp+(p-o.points)*CFG.kill_health*perBar(s)) s.count.healed=s.count.healed+h-s.hp s.hp=h end
  o.kills,o.points=k,p
 end
 local function overloadTick(s,dt)
  local o=s.od local floor=floorOf(s) s.last=s.phase==#X.cfg.phase_health
  local able=not o.over and #X.cfg.next_phase_keys>0 and CFG.overload_power>0 and s.last and enough(s) o.offer=able and s.now>=o.again o.wait=able and not o.offer and o.again-s.now or nil o.canEnd=o.over and s.now-o.since>=LEAST if not o.over then return end
- if s.hp>floor then s.hp=math.max(floor,s.hp-CFG.overload_cost*math.min(dt,s.now-o.since)) end s.count.overload=s.count.overload+dt if s.hp<=floor then return overload(s,false) end
+ if s.hp>floor then s.hp=math.max(floor,s.hp-CFG.overload_cost*perBar(s)*math.min(dt,s.now-o.since)) end s.count.overload=s.count.overload+dt if s.hp<=floor then return overload(s,false) end
  if CFG.overload_strike>0 and s.now>=o.rain then s.busy=math.max(s.busy,s.now+1) s.far=math.max(s.far,s.now+1) X.refresh(true)   -- slugs from orbit by themselves
   local e=X.current() if not e or e.d>CFG.strike_range*100 then e=X.inFront(1,60,CFG.strike_range*100)[1] end if e then o.rain=s.due(o.rain,CFG.overload_strike) strike(s,e,CFG.overload_strike_slugs) else o.rain=s.now+0.5 end end
 end

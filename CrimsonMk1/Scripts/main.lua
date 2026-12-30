@@ -248,7 +248,7 @@ local function share(L,from,damage,most,near)
   elseif s<1 then local v=(damage<hp and p*math.min(1,damage/(hp-sent*p)) or p*(1-p)^(sent/damage))*(near and near[e] or 1)*(ground and 1 or flies(e) and 1 or 0.33) if not bv or v>bv then best,open,bv=e,true,v end
   elseif not open and (not bs or s<bs) then best,bs=e,s end end
  if most and best and not open and bs>=most then return end
- if best then S.shots[#S.shots+1]={e=best,d=damage,t=S.now+len(sub(where(best),from))/SLUG_SPEED+0.2} end return best
+ local shot=best and {e=best,d=damage,t=S.now+len(sub(where(best),from))/SLUG_SPEED+0.2} if shot then S.shots[#S.shots+1]=shot end return best,shot
 end
 -- Slugs go through the protection of a hull, as the stock railgun's do.
 local function strikable(e) return alive(e) or shielded(e) and not e.staged end
@@ -269,7 +269,7 @@ end
 -- With it, an enemy gets up to twice the slugs it should take, in case some miss. A slug that is left over, or has nobody in reach, joins a cone: the first slug of the burst flies along the nose, the others evenly around it.
 local function noseShot(i,turn)
  local c=current() local o,f=vec(S.pawn:K2_GetActorLocation()),nose() local from=below(along(o,f,1500)) local d
- if not CRIMSON.aim then local far,b=300000,math.cos(math.rad(5)) for _,e in ipairs(inFront(300,40,nil,true)) do local v=sub(meet(e,from,SLUG_SPEED),o) local x=dot(unit(v),f) if x>b then far,b=math.max(30000,len(v)),x end end d=unit(sub(along(o,f,far),from)) end
+ if not CRIMSON.aim then local far,b=300000,math.cos(math.rad(5)) for _,e in ipairs(inFront(300,40,nil,true)) do for _,to in ipairs{meet(e,from,SLUG_SPEED),where(e)} do local v=sub(to,o) local x=dot(unit(v),f) if x>b then far,b=math.max(30000,len(v)),x end end end d=unit(sub(along(o,f,far),from)) end
  local aim=not d and aimHull(o,f) if aim then local v=sub(lead(from,aim.at,aim.e.v,SLUG_SPEED),from) if (alive(aim.e) or pierces(from,unit(v),nil,BURST_LIFE)) and share({aim.e},from,slugDamage(),2) then d=unit(v) end end
  if not d then local L,to,near={},{},{} for _,q in ipairs(inAim(o,f,from)) do local e=q[1] L[#L+1]=e to[e]=q[2] near[e]=e==c and 2 or 1+math.max(0,1-q[3]/6) end
   local e=share(L,from,slugDamage(),2,near) d=e and to[e] end
@@ -289,11 +289,13 @@ local MISSILE_LOCK=900000                 -- lock-on range of the slot, as long 
 local MISSILE_LIFE=14                     -- seconds; the boss's own burn out after 8, which would not reach that far
 local MISSILE_TOP=111111                  -- a missile's top speed; the game's own number for it goes on rising
 local function missileReach() return math.max(550000,math.min(1400000,606500+460000*math.log(0.0887/(S.step or 0.02)))) end   -- how far one flies in that time. It gains speed with every frame: 6.1 km at 11 frames per second, 10.3 at 24, 13.1 at 50
--- A target gets missiles until those expected to hit would destroy it, then the next target gets them:
+-- One target takes the full damage from the first missile_full_hits missiles of a volley and extra_hit_share of it from each one after that.
+local function worth(n,had) local h=n*MISSILE_HITS local k=math.max(0,CFG.missile_full_hits-had) return missileDamage()*(math.min(h,k)+math.max(0,h-k)*CFG.extra_hit_share),h>=k end   -- the damage that n more missiles of a volley are expected to do to a target that `had` of them have hit, and whether still more would do less
+-- A target gets missiles until those expected to hit would destroy it, or until more would do less, then the next target gets them:
 -- the locked ones first, then the selected one, then those nearest the nose. Once every target has enough, the rest go to the least covered one.
 local function assign(m,L)
- local due={} for _,o in ipairs(S.missiles) do if o~=m and o.e then due[o.e]=(due[o.e] or 0)+1 end end
- local best,bs for _,e in ipairs(L) do local s=(due[e] or 0)*missileDamage()*MISSILE_HITS/e.a.g_Health if s<1 then best=e break end if not bs or s<bs then best,bs=e,s end end
+ local due={} for _,o in ipairs(S.missiles) do if o~=m and o.e then local q=due[o.e] or {} due[o.e]=q q[o.volley]=(q[o.volley] or 0)+1 end end   -- by target and volley, since each volley has its own full hits
+ local best,bs for _,e in ipairs(L) do local k,q=e.u:GetAddress(),due[e] or {} local d,less=worth(q[m.volley] or 0,m.volley[k] or 0) for v,n in pairs(q) do if v~=m.volley then d=d+worth(n,v[k] or 0) end end local s=d/e.a.g_Health if s<1 and not less then best=e break end if not bs or s<bs then best,bs=e,s end end
  m.aim=nil if best and S.od and not hull(best) then local r=randomDir() local k=100*(CFG.overdrive.missile_scatter or 0)*math.random()^0.5 m.aim={X=r.X*k,Y=r.Y*k,Z=r.Z*k*0.5} end
  m.e,m.rel,m.gap,m.f=best,nil,nil,nil if best then m.a.t_Target=best.u m.a.t_TargetAvail=true end return best
 end
@@ -301,14 +303,18 @@ local function reachable(L)               -- those a missile can catch before it
  local o,far=vec(S.pawn:K2_GetActorLocation()),missileReach() local R={} for _,e in ipairs(L) do if len(sub(along(where(e),e.v,MISSILE_LIFE),o))<far then R[#R+1]=e end end return #R>0 and R or L
 end
 -- The units with a red box on the HUD get theirs before all others. The game empties their list at the first missile, so the salvo keeps it.
-local function locked(L)
- local T=S.pawn.t_CurrentLockedTarget if S.now-(S.launched or -9)>0.35 or #T>0 then S.locks={} for i=1,#T do local u=T[i] local e=valid(u) and S.by[u:GetAddress()] if e then S.locks[#S.locks+1]=e end end end S.launched=S.now
+local function locked(L,fresh)
+ local T=S.pawn.t_CurrentLockedTarget if fresh or #T>0 then S.locks={} for i=1,#T do local u=T[i] local e=valid(u) and S.by[u:GetAddress()] if e then S.locks[#S.locks+1]=e end end end S.launched=S.now
  local R,had={},{} for _,Q in ipairs{S.locks,L} do for _,e in ipairs(Q) do if alive(e) and not had[e.u:GetAddress()] then had[e.u:GetAddress()]=true R[#R+1]=e end end end return R
+end
+local function salvoSize()
+ local n=S.od and CFG.overdrive.missile_count or CFG.missile_count if type(n)~='table' then return n end return n[not S.od and CFG.unlock_all_weapons and #n or math.min(S.phase,#n)]
 end
 local function missileStart(a)
  refresh() S.busy=math.max(S.busy,S.now+MISSILE_LIFE+4) S.far=math.max(S.far,S.busy) a.g_BaseDamage=0 a.MissileLifetime=MISSILE_LIFE a:SetLifeSpan(45)   -- its smoke stays in the air for half a minute after the flight. The script deals the damage; with both, a missile that touches its target would hit twice
- local m={a=a,t=S.now,stop=S.now+MISSILE_LIFE+2,look=0,weave={4+3*math.random(),6.28*math.random(),4+3*math.random(),6.28*math.random()}} S.missiles[#S.missiles+1]=m
- assign(m,reachable(locked(inFront(300,45))))
+ local fresh=not S.volley or S.now-S.launched>0.35 or S.volley.n<=0 if fresh then S.volley={n=salvoSize()} end S.volley.n=S.volley.n-1   -- a new volley; in an overload one can follow the last without a gap. n: its missiles still to come; by a unit's address: how many have hit it
+ local m={a=a,volley=S.volley,t=S.now,stop=S.now+MISSILE_LIFE+2,look=0,weave={4+3*math.random(),6.28*math.random(),4+3*math.random(),6.28*math.random()}} S.missiles[#S.missiles+1]=m
+ assign(m,reachable(locked(inFront(300,45),fresh)))
 end
 local function retarget(m)                -- the target is gone: take another one the missile can still turn to
  if S.now<m.look then return end m.look=S.now+0.3
@@ -332,11 +338,13 @@ local function steer(m,rel,step,dt,rate)   -- m.speed, m.dir: as the missile fli
  if q then local w=WEAVE*math.max(0,math.min(1,(len(rel)-20000)/40000)) r={Pitch=r.Pitch+w*math.sin(S.now*q[1]+q[2]),Yaw=r.Yaw+w*math.sin(S.now*q[3]+q[4]),Roll=0} end m.a:K2_SetActorRotation(r,true)
 end
 local function fuse(dt) local r=(S.od and CFG.overdrive or CFG).missile_fuse return r<=0 and 0 or r*100+100000*math.max(0,math.min(0.06,dt)-0.035) end   -- dt: time since the missile's last step. At a low frame rate it steers in large steps and passes farther off, 40-50 m at 20 frames per second
-local function missileHit(e,at) if hurt(e,missileDamage()) then S.count.missileHits=S.count.missileHits+1 end if S.od then guard('flak burst',S.od.flakBurst,S,e,at) end end
+local function missileHit(m,e,at)
+ local k=e.u:GetAddress() local n=(m.volley[k] or 0)+1 m.volley[k]=n
+ if hurt(e,missileDamage()*(n>CFG.missile_full_hits and CFG.extra_hit_share or 1)) then S.count.missileHits=S.count.missileHits+1 end if S.od then guard('flak burst',S.od.flakBurst,S,e,at) end end
 local function touched(m)                 -- a missile that is gone: has it run into somebody since the last tick?
- if not m.pos then return end refresh() local at=place(m.pos) local far,near=m.speed*math.min(0.1,S.now-m.seen),math.max(1500,fuse(S.now-m.seen)) local best,bd,x=nil,near,0
- for _,e in ipairs(S.list) do if alive(e) then local d,k=pass(e,at,m.dir,far,near) if d<bd then best,bd,x=e,d,k end end end
- if best then missileHit(best,valid(m.a) and vec(m.a:K2_GetActorLocation()) or along(at,m.dir,x)) end
+ if not m.pos then return end refresh() local at,stop=place(m.pos),valid(m.a) and vec(m.a:K2_GetActorLocation()) local way=stop and sub(stop,at) local far,near=way and len(way) or m.speed*math.min(0.1,S.now-m.seen),math.max(1500,fuse(S.now-m.seen)) local dir=way and far>1 and unit(way) or m.dir local best,bd,x=nil,near,0   -- stop: where it lies, so that nobody behind the hill that it struck is hit
+ for _,e in ipairs(S.list) do if alive(e) then local d,k=pass(e,at,dir,far,near) if d<bd then best,bd,x=e,d,k end end end
+ if best then missileHit(m,best,stop or along(at,dir,x)) end
 end
 local function missileTick()
  local at={} local function spot(e) local p=at[e] if not p then p=vec(e.a:K2_GetActorLocation()) at[e]=p end return p end   -- a target's place is asked for once per tick, however many missiles it has
@@ -352,7 +360,7 @@ local function missileTick()
     local step=sub(rel,old) local k=dot(step,step) k=k>0 and math.max(0,math.min(1,-dot(old,step)/k)) or 1   -- closest point since the last tick
     local gap=hull(e) and off(e,m.here) local leaves=gap and m.gap and gap>m.gap and m.gap<fuse(dt) m.gap=gap or nil local skim=leaves and place(m.skim) m.skim=gap and m.pos   -- it flies past a hull; one that strikes it is a case for touched(). skim: where it was nearest
     if not m.armed then m.armed=S.now+(dot(rel,m.dir)>0 and 0 or 0.3) end   -- the fuse waits 0.3 s if the target is behind at the start: every missile would explode at the aircraft's tail
-    if S.now>=m.armed and (leaves or len(along(old,step,k))<fuse(dt) and (k<1 or len(rel)<1500)) then table.remove(S.missiles,i) missileHit(e,skim or sub(spot(e),along(old,step,k))) m.a:ForceExplosion()
+    if S.now>=m.armed and (leaves or len(along(old,step,k))<fuse(dt) and (k<1 or len(rel)<1500)) then table.remove(S.missiles,i) missileHit(m,e,skim or sub(spot(e),along(old,step,k))) m.a:ForceExplosion()
     elseif CFG.missile_turn>0 then steer(m,m.aim and along(rel,m.aim,1) or rel,step,dt,CFG.missile_turn) end
    end
   end
@@ -393,16 +401,18 @@ local function sphereSalvo(kind,n,back)   -- back: for the pursuers, as also whe
  S.count[kind]=S.count[kind]+n log(kind..' x'..n..(#T==0 and ', no target' or ''))
 end
 -- A rail sphere fires five slugs by itself, always at the player: turn each one to an enemy as it appears.
+-- One enemy gets slug_full_hits slugs of a salvo at full damage, further ones do extra_hit_share of it. A selected target that has got these loses its precedence.
 -- In the Crimson version the first two fly wherever they like, as the boss's do. Two of the other three (Overdrive: three of all five) go to the selected target until it has enough; the rest leave it for last, so that a tough target does not cost the salvo its effect on the enemies around it.
 local function sphereSlug(a)
  refresh() local from=vec(a:K2_GetActorLocation()) local q=S.firing if not q or q.t~=S.now or q.n>=5 or len(sub(q.at,from))>5000 then q={t=S.now,at=from,n=0} S.firing=q end q.n=q.n+1   -- which of its sphere's five it is
+ local run=S.slugRun if not run or S.now-run.t>3 then run={} S.slugRun=run end run.t=S.now local part=1   -- the salvo; by a unit's address: how many of its slugs were aimed at it
  local d if not S.od and q.n<=2 then d=vec(a:GetActorForwardVector()) else
- local c=current() local sky=c and flies(c) local first=q.n<=(S.od and 3 or 4) local L,near={},{} for _,e in ipairs(S.list) do if alive(e) then local d=len(sub(where(e),from)) if d<500000 and d>2000 then
+ local c=current() local sky=c and flies(c) local first=q.n<=(S.od and 3 or 4) and c and (run[c.u:GetAddress()] or 0)<CFG.slug_full_hits local L,near={},{} for _,e in ipairs(S.list) do if alive(e) then local d=len(sub(where(e),from)) if d<500000 and d>2000 then
   table.insert(L,e==c and first and 1 or #L+1,e) near[e]=(0.7+0.6*math.random())*(e==c and (first and 2 or 0.01) or sky and not flies(e) and 0.1 or 1) end end end   -- with an aircraft selected, ground units come after the aircraft near it
- local best=share(L,from,CFG.slug_damage*scale(),nil,near)
+ local best,shot=share(L,from,CFG.slug_damage*scale(),nil,near) if best then local k=best.u:GetAddress() run[k]=(run[k] or 0)+1 if run[k]>CFG.slug_full_hits then part=CFG.extra_hit_share shot.d=shot.d*part end end
  d=best and unit(sub(meet(best,from,SLUG_SPEED),from)) or randomDir() a:K2_SetActorRotation(rot(d),true) end
  noTrace(a)
- later(0,function() if valid(a) then a.PenetrateImmunity=pierces(vec(a:K2_GetActorLocation()),d) a.g_BaseDamage=CFG.slug_damage*scale() a.g_Team=S.pawn.g_Team a.g_Owner=S.unit end end)   -- a tick later: the sphere writes its own side (the enemy's) and damage after this call
+ later(0,function() if valid(a) then a.PenetrateImmunity=pierces(vec(a:K2_GetActorLocation()),d) a.g_BaseDamage=CFG.slug_damage*scale()*part a.g_Team=S.pawn.g_Team a.g_Owner=S.unit end end)   -- a tick later: the sphere writes its own side (the enemy's) and damage after this call
  S.count.sphereSlugs=S.count.sphereSlugs+1 trail(from,d,a) if S.od then S.od.splitSlug(S,a,from,true) end
 end
 local function sphereRadius(q) return q.kind=='sphere' and S.now>=q.t and SPHERE_RADIUS*math.min(1,q.a.TempBallSize/q.a.BallSize) or 0 end   -- as far as it is seen to reach
@@ -508,7 +518,7 @@ local function rearm()
   if not S.armed[k] and (kind=='missile' or unlocked(2)) then S.armed[k]=true
    local row=S.pawn.w_WeaponInventory[k] local am=CFG.missile_ammo if type(am)=='table' then am=am[unlocked(2) and #am or 1] end row[F.ammo]=kind=='missile' and am or CFG.railgun_ammo row[F.reload]=kind~='missile' and CFG.railgun_reload or CFG.missile_reload if kind=='missile' then row[F.range]=MISSILE_LOCK/100 end
   end
-  if kind=='missile' then local n=byPhase(S.od and CFG.overdrive.missile_count or CFG.missile_count) if not S.od and CFG.unlock_all_weapons and type(CFG.missile_count)=='table' then n=CFG.missile_count[#CFG.missile_count] end local v=w.SalvoRef if valid(v) and not v.w_Firing and (v.w_SalvoProjectileCount~=n or v.w_ProjectileClass:GetAddress()~=obj(PATH.missile):GetAddress()) then v.w_SalvoProjectileCount=n v.w_FireDelay=n>36 and 0.025 or n>24 and 0.035 or 0.07 v.w_ProjectileClass=obj(PATH.missile) end end
+  if kind=='missile' then local n=salvoSize() local v=w.SalvoRef if valid(v) and not v.w_Firing and (v.w_SalvoProjectileCount~=n or v.w_ProjectileClass:GetAddress()~=obj(PATH.missile):GetAddress()) then v.w_SalvoProjectileCount=n v.w_FireDelay=n>36 and 0.025 or n>24 and 0.035 or 0.07 v.w_ProjectileClass=obj(PATH.missile) end end
  end
 end
 
