@@ -17,8 +17,8 @@ return {
  rail_sphere_keys={'B'},                          -- railgun spheres, the same way　轨道炮球，用法相同
  second_module_keys={'N','ThumbMouseButton'},     -- the module you did not equip: flares, or the AoA limiter (hold)
                                                   -- 没有装备的那个模块：热诱弹，或攻角限制器（按住）
- next_phase_keys={'K'},                           -- hold for 1 s: give up the current health bar and start the next phase; in Overdrive's last phase, for 0.5 s: overload
-                                                  -- 按住 1 秒：放弃当前血条，进入下一阶段；Overdrive 第 4 阶段按住 0.5 秒：过载
+ next_phase_keys={'K'},                           -- hold for half a second: give up the current health bar and start the next phase; in Overdrive's last phase: overload. {'K','ThumbMouseButton2'} adds the second side button of the mouse
+                                                  -- 按住半秒：放弃当前血条，进入下一阶段；Overdrive 第 4 阶段：过载。写成 {'K','ThumbMouseButton2'} 就能同时用鼠标的第二个侧键
 
  -- Aim assist: the railgun burst, the Cordium beam and Overdrive's gun find their targets by themselves. Off: they go where the nose points, all six slugs of the burst too, and Overdrive's gun fires at the stock speed and drop,
  -- which the game's lead circle is made for. Homing missiles, the orbital strike, the spheres and everything that fires by itself stay as they are.
@@ -30,8 +30,9 @@ return {
  -- 750 is the boss's own value on Mercenary difficulty; on Hard he has {500,500,500,375}, on Normal {400,400,400,200}, on Easy {250,250,250,125}. The stock aircraft has 100.
  -- Overdrive's overload and the health for kills adapt to the last bar.　过载的消耗和击坠回血会按最后一管血量自动调整。
  phase_health={750,750,750,750},
+ start_phase=1,                                   -- 1 to 4, both versions: the phase in which a flight begins, with its weapons and only the bars that are left. 4: everything at once, on the last bar　从第几阶段起飞；4：直接以第 4 阶段的全部武器和最后一管血起飞
  unlock_all_weapons=false,                        -- true: every weapon works from phase 1, with the last phase's missile count　第 1 阶段起就能用全部武器
- phase_look=true,                                 -- glow and engine flame show the phase, and a phase change brings a burst of light, an explosion, vapour and a wider view
+ phase_look=true,                                 -- glow and engine flame show the phase, and a phase change brings a burst of light, an explosion, vapour and a wider view; the last phase trails smoke
  phase_kick=10,                                   -- degrees by which the view widens for a moment at a phase change; 0 = none
  boss_livery=true,                                -- the boss's dark red livery in place of the standard one; another livery chosen in the hangar stays
  guard_time={0,6,6,10},                           -- seconds without damage at the start of phases 1 to 4; in the last three as long as the boss cannot be fought. A single number applies to all four
@@ -69,12 +70,12 @@ return {
                          -- 轨道打击，以及过载时从轨道落下的弹丸；false：原版 STDM
   eubm=true,             -- the nuclear missile; false: slot 4 fires the two sphere types in turn, as in the Crimson version
                          -- 核导弹；false：4 号武器槽轮流发射两种球，和 Crimson 一样
-  splitting=true,        -- beam and slugs split at Cordium spheres
-                         -- 光束和弹丸穿过碳铀球时分裂
+  splitting=true,        -- beam, slugs and the gun's shells split at Cordium spheres
+                         -- 光束、弹丸和机炮炮弹穿过碳铀球时分裂
   sentinels=true,        -- beams from the fin tips and wing tips that fire by themselves at missiles and close enemies; come with the third module
                          -- 哨兵光束：自动拦截导弹、攻击近处的敌人；由第三个模块带来
-  flak_guard=true,       -- flak bursts that stop missiles by themselves, whenever you have no sentinels aboard
-                         -- 自动高炮：没有哨兵光束时，自动用高炮弹幕拦截来袭导弹
+  flak_guard=true,       -- flak bursts that stop missiles and hurt close enemies by themselves, whenever you have no sentinels aboard
+                         -- 自动高炮：没有哨兵光束时，自动用高炮弹幕拦截来袭导弹、攻击近处的敌人
   flak_trail=true,       -- flares leave flak bursts behind the tail
                          -- 高炮尾迹：热诱弹会在机尾后方留下弹幕
   shock_wave=true,       -- destroys missiles and hurts enemies around you at a phase change and at the start and end of an overload
@@ -100,22 +101,23 @@ return {
   beam_damage={80,100,120,140}, beam_range=4000, beam_width={1,1.5,2,3},       -- damage per second, reach in metres; the width sets how far from its line it hits: 1 = 30 m, 3 = 60 m
   beam_assist=5, beam_hold=0.5,                                  -- degrees within which the beam bends to a target, and by which another one must be nearer to the nose before the beam, or the gun, lets go
   beam_seconds={4,5,6,8}, beam_recharge={8,7,6,4},               -- full charge lasts / returns in
-  -- Overload: in the last phase, holding the next-phase key for 0.5 s burns the health bar for the values below; pressing it again after 3 s ends that.
+  -- Overload: in the last phase, holding the next-phase key burns the health bar for the values below; pressing it again after 3 s ends that.
   overload_power=2, overload_range=6000,                         -- the damage of beam and gun times this, and the beam's range; the beam needs no charge, the gun no ammunition, and its shells go through the protection of hulls
   overload_cost=30, overload_floor=0.5,                          -- health per second of a bar of 750, more or less in proportion if phase_health gives the last bar another size; and the share of the bar at which it ends
   overload_reload=10,                                            -- seconds from its end until the next one
-  kill_health=0.1,                                               -- in the last phase, likewise for a bar of 750: health for every point of score that a unit you destroy is worth. Fighter 250 points, turret 150, vehicle 100; 0 = none
+  kill_health=0.1,                                               -- in the last phase, likewise for a bar of 750: health for every point of score that a unit you destroy is worth. Fighter 250 points, turret 150, vehicle 100, each health bar of the final boss 3000; 0 = none
   overload_haste=3,                                              -- every weapon and the flares are ready at once and reload this many times as fast
   overload_missile_haste=2,                                      -- the same for the BML-U, whose missiles cost frame time while they are in the air
   overload_turn=1.25, overload_thrust=2.5,                       -- turn rate and acceleration of the aircraft times this; 1 = as usual
   overload_arc=1000,                                             -- the beam jumps on to enemies this near to the first two that it burns; 0 = it does not
   overload_sentinel_range=3000, overload_sentinel_reload=0.4,    -- range for enemies; reload for enemies and missiles
   overload_strike=1.5, overload_strike_slugs=2,                  -- slugs from orbit fall by themselves this often, within strike_range; 0 = never
-  split_range=1800, split_damage=8, split_targets=3, split_reload=0.3,   -- a beam, or a slug of the RG, the ORS or a railgun sphere, through an open Cordium sphere jumps to this many enemies around it that are in no sphere; a beam, and the slugs of the railgun spheres, every split_reload seconds
+  split_range=1800, split_damage=8, split_targets=3, split_reload=0.3,   -- a beam, a shell of the gun, or a slug of the RG, the ORS or a railgun sphere, through an open Cordium sphere jumps to this many enemies around it that are in no sphere; beam, shells and the slugs of the railgun spheres every split_reload seconds
   sentinel_count={2,2,2,4},                                      -- beams, 0 to 4
   sentinel_range=2000, sentinel_damage=12, sentinel_reload={2,1.6,1.2,1.2},   -- each beam
   sentinel_defence=1200, sentinel_defence_reload={5,4,3,2},      -- missiles aimed at you, shot down inside this distance
   flak_guard_range=1200, flak_guard_reload={3,2.4,1.8,1.2},         -- the same with the flak guard. Each burst also stops the missiles within flak_radius of it
+  flak_guard_damage=10,                                          -- while there is no missile to stop, it fires at the nearest enemy inside this range instead, pursuers first: damage to everybody within flak_radius; 0 = never
   shock_radius=1500,                                             -- a phase change destroys the enemy missiles inside this distance
   shock_damage=35, shock_damage_radius=1000,                     -- and hurts the enemies inside this one
   -- Holding the next-phase key with more than this share of the health bar left also makes every weapon and the flares ready at once, and the shock wave stronger; 1 = never

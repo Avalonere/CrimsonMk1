@@ -1,5 +1,5 @@
 CRIMSON MK.I - the final boss's PW-Mk.I, and an Overdrive version
-Version 1.6.1, for Project Wingman 2.1.1A
+Version 1.6.2, for Project Wingman 2.1.1A
 
 Your PW-Mk.I gets the weapons, phases and health of the final boss, or a fan-made loadout that goes further. The mod
 is a UE4SS script. It changes no game files, and it leaves every other aircraft alone.
@@ -49,7 +49,8 @@ CHOOSE A VERSION
   flight. The hangar shows CRIMSON or OVERDRIVE under the aircraft's name, and Conquest's map shows CRMSN or OVDRV
   behind it. The game starts with Crimson, so F7 turns that off.
   For Overdrive, the hangar's module list has a third entry, Cordium beam. It decides about gun and defence:
-    Flares or AoA limiter    a stronger gun with real shells, and a flak guard that stops missiles by itself
+    Flares or AoA limiter    a stronger gun with real shells, and a flak guard that stops missiles and hurts
+                             close enemies by itself
     Cordium beam             the Cordium beam in place of the gun, and sentinels; the module key works the flares
   The Cordium beam is chosen at first; the mod remembers what you choose, also after a restart. Everything else is
   the same, and you always have both flares and AoA limiter (see N below).
@@ -118,12 +119,12 @@ OVERDRIVE WEAPONS (all of them from take-off; the starred ones grow stronger wit
                    screen turns white and then orange with the flash and clears after about 10 s; the sound follows,
                    later the farther away the blast is.
   Spheres          Both types, each with its own reload, and both ready at every phase change. The Cordium spheres burn
-                   every 0.25 s instead of 0.35, and all five slugs of a railgun sphere are aimed. The beam and every
-                   railgun slug split at an open Cordium sphere that they pass through: short beams jump from it to the
-                   three nearest enemies around it, up to 1.8 km away, that are not inside a sphere themselves. The beam
-                   does so all the time it is in the sphere, a slug of the RG or the ORS once, and those of the railgun
-                   spheres every 0.3 s at each sphere. So launch both types together (G and B): the Cordium spheres open
-                   just before the railgun spheres fire through them.
+                   every 0.25 s instead of 0.35, and all five slugs of a railgun sphere are aimed. The beam, the gun's
+                   shells and every railgun slug split at an open Cordium sphere that they pass through: short beams
+                   jump from it to the three nearest enemies around it, up to 1.8 km away, that are not inside a sphere
+                   themselves. A slug of the RG or the ORS does so once at each sphere; the beam, the shells and the
+                   slugs of the railgun spheres do so every 0.3 s. So launch both types together (G and B): the Cordium
+                   spheres open just before the railgun spheres fire through them.
   Missiles         An open Cordium sphere destroys every enemy missile that flies into it, and the beam every one that it
                    meets. So a salvo behind you, see G below, holds off pursuers and their missiles.
   Sentinels *      With the Cordium beam chosen. Two beams that hit enemies within 2 km and shoot down missiles aimed
@@ -133,8 +134,10 @@ OVERDRIVE WEAPONS (all of them from take-off; the starred ones grow stronger wit
                    a missile every 5 s. Phase 4 adds two more, and each of the four fires every 1.2 s and stops a
                    missile every 2 s.
   Flak guard *     With the flares or the AoA limiter chosen. A flak burst stops the nearest missile aimed at you, up to
-                   1.2 km away, and those within 120 m of it: one burst every 3 s, in phase 4 every 1.2 s. It protects
-                   about as well as the sentinels but does not attack.
+                   1.2 km away, and those within 120 m of it: one burst every 3 s, in phase 4 every 1.2 s. While
+                   there is no missile to stop, it fires at the nearest enemy within 1.2 km at the same rate, pursuers
+                   first: 10 damage to everybody within 120 m. It protects about as well as the sentinels and attacks
+                   more weakly; the gun makes up for that.
   OVERLOAD         Phase 4 only: hold K for half a second to burn your last health bar, 30 a second, for everything the
                    aircraft has. All weapons and the flares are ready at once and reload three times as fast (BML-U:
                    twice). The aircraft turns a fifth faster and speeds up more than twice as fast. The beam turns
@@ -143,11 +146,13 @@ OVERDRIVE WEAPONS (all of them from take-off; the starred ones grow stronger wit
                    six enemies instead of three. Each sentinel fires every 0.4 s, up to 3 km. Every 1.5 s two slugs
                    fall from orbit on your target, or on an enemy ahead, up to 10 km away. A shock wave marks the start
                    and the end. Everything you destroy in phase 4, overload or not, gives health back: 25 for a
-                   fighter, 10 for a vehicle, 15 for a turret, more for heavy targets. In a crowd the overload keeps
-                   itself going. It stops at half of the health bar, or when you press K again after at least 3 s, and
-                   the next one is ready 10 s later. It needs 62% of the bar to start. Without a kill a full bar lasts
-                   12.5 s. With the beam, the gun's ammunition number shows how much health is left for it. Without the
-                   beam, the gun does twice the damage, uses no ammunition and goes through the protection of hulls.
+                   fighter, 10 for a vehicle, 15 for a turret, more for heavy targets, and 300 for each health bar that
+                   the final boss loses. In a crowd the overload keeps itself going. It stops at half of the health
+                   bar, or when you press K again after at least 3 s, and the next one is ready 10 s later. It needs
+                   62% of the bar to start. Without a kill a full bar lasts 12.5 s; the HUD counts the seconds that are
+                   left, and with the beam the gun's ammunition number shows how much of that health is left in
+                   percent. Without the beam, the gun does twice the damage, uses no ammunition and goes through
+                   the protection of hulls.
   Flares           The boss's 30, as in Crimson. They come with a phase change too.
   Flak trail *     From phase 2 your flares, on either key, also leave 6 to 10 flak bursts behind the tail. They hurt
                    pursuers and stop missiles that fly into them.
@@ -171,8 +176,9 @@ KEYS (all but 4 can be changed in config.lua)
                    that weapon stays, and ORB and EUBM are missing. G and B still fire the spheres.
   N / mouse thumb  The module you did not equip: flares every 7 s, or the AoA limiter while held.
                    The normal module key keeps working the one you equipped, so you have both.
-  K, held 1 s      Give up the current health bar and start the next phase. In Overdrive see Early change above, and
-                   in its phase 4 OVERLOAD
+  K, held          Hold it for half a second to give up the current health bar and start the next phase. In Overdrive
+                   see Early change above, and in its phase 4 OVERLOAD. A sound and HOLD >>>>> on the HUD follow the
+                   hold. next_phase_keys={'K','ThumbMouseButton2'} adds the second side button of the mouse
   F5               In flight: aim assist off or on, at once. While it is on, the RG, the Cordium beam and Overdrive's
                    gun find their targets by themselves. While it is off, they go exactly where the nose points:
                      RG             all six slugs of the burst fly along the nose, none spreads out
@@ -187,7 +193,11 @@ PHASES AND HEALTH (both versions)
   with a full bar and 6 s without damage, 10 s in phase 4, as long as the boss is safe. Emptying the fourth bar
   destroys the aircraft. So does the ground in any phase.
   In Crimson, use K: phase 1 has the stock railgun and half the missiles, and in an ordinary mission enemy fire may
-  never empty the first bar. For everything from take-off, set unlock_all_weapons=true or fly Overdrive.
+  never empty the first bar. For every weapon from take-off with all four bars, set unlock_all_weapons=true or fly
+  Overdrive.
+  To begin in a later phase, in either version, set start_phase in config.lua. start_phase=4 gives you all of phase 4
+  from take-off, but only the last health bar. In Overdrive that includes the overload, and kills give health back from
+  the start, but you have no phase changes, with their shock waves and instant reloads.
   Each bar holds 750 health, the boss's value on Mercenary. On Easy, Normal and Hard he has 250, 400 and 500, and less
   in phase 4. The stock aircraft has 100. phase_health in config.lua sets the four bars; Overdrive's overload and the
   health for kills adapt to the last one.
@@ -200,16 +210,19 @@ PHASES AND HEALTH (both versions)
   hangar stays.
 
 HUD
-  PHASE 1 to 4     Above the health bar: white, amber, orange, crimson. OVERLOAD during an overload.
-  Line below it    What your extra keys do, with the key in brackets as set in config.lua (key names longer
-                   than two characters are left out), and OK or the seconds until it is ready.
-                   [G] C-ORB: Cordium spheres. [B] R-ORB: railgun spheres. In Crimson both appear from phase 3 on,
-                   and a > marks the type that slot 4 fires next.
+  PHASE 1 to 4     Above the health bar: white, amber, orange, crimson. During an overload OVERLOAD and the seconds it
+                   will last without a kill.
+  Line below it    What your extra keys do, with the key in brackets as set in config.lua (key names longer than two
+                   characters are left out), and OK or the seconds until it is ready. [G] C-ORB: Cordium spheres. [B]
+                   R-ORB: railgun spheres. In Crimson both appear from phase 3 on, and a > marks the type that slot 4
+                   fires next.
                    [N] FLR for flares, or [N] AOA for the limiter, AOA ON while you hold it.
-                   [K] PHASE 2: hold K for the next phase. In Overdrive's phase 4, [K] OVERLOAD says that you can
-                   start one, OVERLOAD and a number that you can in so many seconds, [K] END that you can end it.
-                   Two things take the place of [K] for a while: BEAM while the empty beam charges to 20, and SAFE
-                   and the seconds without damage that are left after a phase change. K works all the same.
+                   [K] PHASE 2: hold K for the next phase; at the start of a flight it has the colour of that phase and
+                   takes turns with HOLD [K]. In Overdrive's phase 4, [K] OVERLOAD says that you can start one,
+                   OVERLOAD and a number that you can in so many seconds, HP 50/62 that you have 50% health and need
+                   62%, and [K] END that you can end it.
+                   Two things take the place of [K] for a while: BEAM while the empty beam charges to 20, and SAFE and
+                   the seconds without damage that are left after a phase change. K works all the same.
   In reach?        Three weapons have no lock-on box, so the HUD tells you when an enemy is in reach. RG, C-ORB and
                    R-ORB are dim while there is none: for the RG within 8 km and 25 degrees of the nose, for the
                    spheres within 9 km and 60 degrees, or the selected target anywhere within 9 km, or an aircraft
@@ -230,6 +243,7 @@ SETTINGS
                                sphere_damage=2 and trail_damage=3. Overdrive has a damage_scale of its own
     extra_hit_share=1          full damage also when a BML-U shot or a salvo of railgun spheres all hits one target
     aim_assist=false           the aim assist is off when the game starts; F5 still switches it
+    start_phase=4              every flight begins in phase 4, on the last health bar; 2 and 3 work as well
     unlock_all_weapons=true    every boss weapon from phase 1, with 30 missiles per shot
     unlock_aircraft=false      the PW-Mk.I only after the campaign, at its price, also in Conquest, and not in
                                Frontline 59
@@ -237,7 +251,7 @@ SETTINGS
     sound_volume=0             no sounds for launching spheres and strikes, as in the boss fight, for phase changes,
                                shock waves, the overload and the ready beam
     phase_look=false           no glow, the stock afterburner, and no burst of light, explosion, vapour or wider
-                               view at a phase change
+                               view at a phase change, nor smoke in phase 4
     phase_kick=0               the view does not widen at a phase change
     boss_livery=false          the standard livery stays
     overdrive={...}            all values of the Overdrive weapons; {a,b,c,d} holds the values for phases 1 to 4
@@ -248,10 +262,11 @@ SETTINGS
     orbital_strike             the ORS. Off: the stock STDM, and no slugs from orbit in an overload
     eubm                       the nuclear missile. Off: slot 4 is ORB and fires the two sphere types in turn, as in
                                Crimson
-    splitting                  beam and slugs split at Cordium spheres. Off: they pass straight through
+    splitting                  beam, shells and slugs split at Cordium spheres. Off: they pass straight through
     sentinels                  the beams from fin tips and wing tips. Off: none, whatever the module. With beam off as
                                well there is no third module
-    flak_guard                 the flak that stops missiles when you have no sentinels. Off: none
+    flak_guard                 the flak that stops missiles and hurts close enemies when you have no sentinels.
+                               Off: none
     flak_trail                 the flak bursts behind your flares. Off: plain flares
     shock_wave                 the blast around you at a phase change and an overload. Off: an early phase change still
                                makes every weapon ready

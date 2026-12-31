@@ -245,3 +245,8 @@ Real boss, flying freely, his health kept full (dev\lua\bossdps), damage a secon
 Overload against eight fighters with 175 health, everything firing (dev\lua\brawl, overshow, hunt), 13 fps: seven gone after 8.0 s, all after 11.9; without it 14.9 and 20.6. With extra_hit_share=1: 7.9 and 8.3, 12.7 and 16.2
 Overload with a last bar of 750, 375 and 100 (dev\lua\barsize): 12.5 s each, down to 50 %; a fighter gives back 3.3 % each
 Launches in an overload (dev\lua\volgap): 0.06 s at the least between two volleys
+Kings on Mercenary, Overdrive in phase 4, the boss hit for 900 across the end of a bar (dev\lua\bossheal): the game adds 1 kill and 3000 points when a bar is empty, so health goes from 375 to 675 and the next overload is offered
+Held three at a time 800 m behind (dev\lua\sustain, DD=-80000), health a second on the nearest one and on all: flak guard phase 1 3 and 8, phase 4 8 and 19; sentinels phase 1 12 and 12
+Overdrive's gun through an open Cordium sphere 1.5 km ahead, four enemies 1 km from it (dev\lua\splittest with the trigger held): 48 split hits; without the sphere 0
+Difficulty menu with an unfinished campaign (dev\lua\diffreal, diffkeys): the page's own Down and Select reach Mercenary; the game lowers VerticalMaxIndex to 2 only on the platform "PS5", on a PC it is 4
+Stock slugs (RAILGUN_PLAYER_C, damage 100) at the nearest point of an airship's collision, turrets whole and 90 km away, MF_06 (dev\lua\hullslug): escort 7000 lost of six slugs, 0 with PenetrateImmunity false; the staged airship 0 either way. In Crimson's phase 1 the mod clears the flag for a slug that will meet the staged one (dev\lua\stockslug). A turret that is destroyed takes 300 from the staged hull

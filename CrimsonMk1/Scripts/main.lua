@@ -56,7 +56,7 @@ local SPHERE_ARM=4                        -- seconds a sphere travels before it 
 local RAIL_ARM=5                        -- the same for a railgun sphere, which then fires within two seconds
 local SPHERE_LIFE=10.5                    -- seconds until the game removes a burst sphere; it shrinks during the last four
 local RANGE=900000                        -- the BML-U's stock lock-on range
-local LISTED do local o=CFG.overdrive LISTED=math.max(RANGE*1.3,(math.max(o.beam_range,o.gun_range,o.overload_range+o.overload_arc,o.sentinel_range,o.overload_sentinel_range,o.strike_range,o.shock_damage_radius,o.trade_shock_radius,o.flak_radius)+100)*100) end   -- enemies farther away than this are left out while no weapon needs them
+local LISTED do local o=CFG.overdrive LISTED=math.max(RANGE*1.3,(math.max(o.beam_range,o.gun_range,o.overload_range+o.overload_arc,o.sentinel_range,o.overload_sentinel_range,o.strike_range,o.shock_damage_radius,o.trade_shock_radius,o.flak_radius,o.flak_guard_range+o.flak_radius)+100)*100) end   -- enemies farther away than this are left out while no weapon needs them
 
 ---------------------------------------------------------------- maths
 local function vec(v) return {X=v.X,Y=v.Y,Z=v.Z} end
@@ -312,7 +312,7 @@ local function salvoSize()
 end
 local function missileStart(a)
  refresh() S.busy=math.max(S.busy,S.now+MISSILE_LIFE+4) S.far=math.max(S.far,S.busy) a.g_BaseDamage=0 a.MissileLifetime=MISSILE_LIFE a:SetLifeSpan(45)   -- its smoke stays in the air for half a minute after the flight. The script deals the damage; with both, a missile that touches its target would hit twice
- local fresh=not S.volley or S.now-S.launched>0.35 or S.volley.n<=0 if fresh then S.volley={n=salvoSize()} end S.volley.n=S.volley.n-1   -- a new volley; in an overload one can follow the last without a gap. n: its missiles still to come; by a unit's address: how many have hit it
+ local fresh=not S.volley or S.now-S.launched>1.5 or S.volley.n<=0 if fresh then S.volley={n=salvoSize()} end S.volley.n=S.volley.n-1   -- a new volley: the last one is complete, or was broken off. In an overload one can follow the last without a gap, and a stutter of the game can make a gap within one. n: its missiles still to come; by a unit's address: how many have hit it
  local m={a=a,volley=S.volley,t=S.now,stop=S.now+MISSILE_LIFE+2,look=0,weave={4+3*math.random(),6.28*math.random(),4+3*math.random(),6.28*math.random()}} S.missiles[#S.missiles+1]=m
  assign(m,reachable(locked(inFront(300,45),fresh)))
 end
@@ -531,6 +531,7 @@ local function beginPhase(n)
  log('phase '..n)
 end
 local function smoke()                    -- the boss's two smoke trails of phase 4, moved from the wing to the tail to keep the view clear
+ if not CFG.phase_look then return end
  local gs,fx,m=obj('/Script/Engine.Default__GameplayStatics'),obj(PATH.smoke),S.pawn.ThirdPersonModel
  for _,v in ipairs{{-900,-180,0.4},{-900,180,0.6}} do gs:SpawnEmitterAttached(fx,m,FName('None'),{X=v[1],Y=v[2],Z=-250},{Pitch=0,Yaw=0,Roll=0},{X=v[3],Y=v[3],Z=v[3]},0,false,0,true) end
  if valid(S.pawn.Contrail) then S.pawn.Contrail:SetVisibility(false,false) end   -- like him it draws no white contrails any more, high up
@@ -598,7 +599,7 @@ local function readySlot(k)                -- ends the running reloads of one sl
   else n=n-1 row[F.loaded]=row[F.loaded]+1 row[F.reloading]=row[F.reloading]-1 load(w) end end)
 end
 local function allReady()                  -- every weapon, both sphere types, the sentinels and the flares: the reloads that are running end at once
- if S.od then guard('launch',S.od.launch,S) S.od.gap,S.od.flakAt=S.now,S.now for _,q in ipairs(S.od.guns) do q.guard,q.fire=S.now,math.min(q.fire,S.now) end end   -- a missile that has left in this tick is taken over before its pylon gets a new one
+ if S.od then guard('launch',S.od.launch,S) S.od.gap,S.od.flakAt,S.od.hunt=S.now,S.now,S.now for _,q in ipairs(S.od.guns) do q.guard,q.fire=S.now,math.min(q.fire,S.now) end end   -- a missile that has left in this tick is taken over before its pylon gets a new one
  for k=1,math.min(4,S.pawn.w_WeaponInventory:GetArrayNum()) do readySlot(k) end
  S.ready={sphere=S.now,railsphere=S.now} S.flareAt=S.now S.moduleAt=nil if S.pawn.g_SelectedModule==FLARES then S.pawn.ModuleReady=true S.wasReady=true end
 end
@@ -638,10 +639,12 @@ local function lineUp() rearm() look() livery() end   -- twice a second
 local OD=dofile((CRIMSON_DIR or dir)..'overdrive.lua'){cfg=CFG,path=PATH,slugSpeed=SLUG_SPEED,missileTop=MISSILE_TOP,log=log,guard=guard,valid=valid,vec=vec,sub=sub,along=along,dot=dot,len=len,unit=unit,rot=rot,randomDir=randomDir,lead=lead,meet=meet,
  obj=obj,spawn=spawn,refresh=refresh,alive=alive,where=where,off=off,hull=hull,pass=pass,pierces=pierces,fix=fix,place=place,current=current,inFront=inFront,hurt=hurt,later=later,slug=slug,shell=shell,noTrace=noTrace,flash=flash,sound=sound,burst=burst,steer=steer,haste=haste,show=show,text=text,about=about,fields=F,has=has,fourthWeapon=fourthWeapon,orbs=orbs,oneLauncher=oneLauncher,launches=launches,takeAway=takeAway,sphereRadius=sphereRadius}
 local function setup(p,u,me)
- S={beam=CRIMSON.beam,pawn=p,unit=u,key=p:GetAddress(),name=me,now=p:GetGameTimeSinceCreation(),nextScan=0,list={},hulls={},by={},jobs={},shots={},taken={},tips={},lights={},flame={},spheres={},pressed={},missiles={},hung={},late={},armed={},trails={},trailAt=0,wasReady=false,busy=0,far=0,guard=0,nextArm=0,flareAt=0,nextSphere='sphere',ready={sphere=0,railsphere=0},
+ S={beam=CRIMSON.beam,pawn=p,unit=u,seen=0,seenAt=0,key=p:GetAddress(),name=me,now=p:GetGameTimeSinceCreation(),nextScan=0,list={},hulls={},by={},jobs={},shots={},taken={},tips={},lights={},flame={},spheres={},pressed={},missiles={},hung={},late={},armed={},trails={},trailAt=0,wasReady=false,busy=0,far=0,guard=0,nextArm=0,flareAt=0,nextSphere='sphere',ready={sphere=0,railsphere=0},
   due=function(t,period) return (S.now-t<period and t or S.now)+period end,   -- when a repeated action is due again: counted from the last due time, so that its rate does not depend on the frame rate
   count={burst=0,sphere=0,railsphere=0,sphereHits=0,sphereSlugs=0,missileHits=0,retargets=0,trailHits=0}}
- if CRIMSON.mode=='overdrive' then OD.start(S) end beginPhase(1) log(CRIMSON.mode..' armed')
+ if CRIMSON.mode=='overdrive' then OD.start(S) end local first=math.max(1,math.min(#CFG.phase_health,math.floor(CFG.start_phase))) beginPhase(first)
+ local g=CFG.guard_time S.guard=S.now+(type(g)=='table' and g[1] or g) if first>1 and first==#CFG.phase_health then later(0.4,smoke) end   -- a flight that starts in a later phase has no phase change: it is as safe as one that starts in phase 1, and the smoke of the last phase is there from the beginning
+ log(CRIMSON.mode..' armed')
 end
 local function finish(why,clear)
  local s=S if not s then return end if s.unkick then guard('camera',s.unkick) end
@@ -659,9 +662,10 @@ local function flightKeys()
   if p then S.pressed[kind]=S.now elseif S.pressed[kind] then local back=S.now-S.pressed[kind]>=0.35 if back or not d then S.pressed[kind]=nil fireSphere(kind,back) end end end   -- pressed briefly: ahead, when it is let go; held: behind
  secondModule(key('second_module_keys'))
  local _,x=key('aim_assist_keys') if x then CRIMSON.aim=not CRIMSON.aim S.reach=nil CRIMSON.said,CRIMSON.notice='ASSIST '..(CRIMSON.aim and 'ON' or 'OFF'),os.clock()+4 log('aim assist '..(CRIMSON.aim and 'on' or 'off')) end
- local d,q=key('next_phase_keys') if q then S.holdAt=S.now elseif not d then S.holdAt=nil end
- if S.phase<#CFG.phase_health then if S.holdAt and S.now-S.holdAt>=1 then S.holdAt=nil nextPhase(true) end
- elseif S.od then if q and S.od.over then S.holdAt=nil S.od.overload(S,false) elseif S.holdAt and S.now-S.holdAt>=0.5 then S.holdAt=nil S.od.overload(S,true) end end
+ local d,q=key('next_phase_keys') if q then S.holdAt=S.now elseif not d then S.holdAt=nil end local od,last=S.od,S.phase>=#CFG.phase_health
+ if od and od.over then S.hold=nil if q then S.holdAt=nil od.overload(S,false) end return end
+ local can=not last or od and od.offer S.hold=can and S.holdAt and (S.now-S.holdAt)/0.5 or nil   -- the part of the half second that the key has been held, for the HUD; nil when it would do nothing now
+ if q and can then sound('charge',0.25,2) end if S.hold and S.hold>=1 then S.holdAt,S.hold=nil,nil if last then od.overload(S,true) else nextPhase(true) end end
 end
 
 -- The game's own target switch never returns when its list holds the same unit twice and nothing else, which happened once
@@ -723,7 +727,8 @@ RegisterBeginPlayPostHook(function(ctx)
  if n=='MISSILE_MICRO_C' then guard('missile',missileStart,a)
  elseif n=='RAILGUN_C' then guard('sphere slug',sphereSlug,a)
  elseif n:find('^C') then guard('gun',has('beam') and OD.shell or OD.gun,S,a)
- elseif unlocked(2) then a.g_BaseDamage=0 a:SetActorHiddenInGame(true) noTrace(a) a:SetLifeSpan(0.01) guard('burst',railBurst) end
+ elseif unlocked(2) then a.g_BaseDamage=0 a:SetActorHiddenInGame(true) noTrace(a) a:SetLifeSpan(0.01) guard('burst',railBurst)
+ else guard('stock slug',function() S.far=math.max(S.far,S.now+1) refresh(true) a.PenetrateImmunity=pierces(vec(a:K2_GetActorLocation()),vec(a:GetActorForwardVector()),a.ProjectileSpeed*27.778,BURST_LIFE) end) end   -- phase 1 keeps the stock slug, under the same rule for airships with stages
 end)
 
 -- The hangar lists an aircraft that has a row in the campaign's aircraft table and counts as owned in the save's list. While a hangar is
@@ -780,16 +785,17 @@ local function line(ui,name,size,x,y,s,c,left)  -- a text of our own in the weap
   local at,slot=ui.WeaponName4.Slot:GetAnchors(),pan:AddChildToCanvas(t) slot:SetAnchors(at) slot:SetAlignment({X=left or 1,Y=1}) slot:SetAutoSize(true) slot:SetPosition({X=x,Y=y})
  end
  if t.Slot:GetPosition().X~=x then t.Slot:SetPosition({X=x,Y=y}) end
- put(t,s) t:SetColorAndOpacity({SpecifiedColor=c,ColorUseRule=0})
+ put(t,s) t:SetColorAndOpacity({SpecifiedColor=c,ColorUseRule=0}) return t
 end
 -- The first-person HUD writes the real health into its own text every frame: hide that text and show the bar's percentage in its place.
+local function percent() return string.format('%d',math.max(S.hp>0 and 1 or 0,math.floor(100*S.hp/S.full))) end   -- rounded down, so that the number reaches what an overload needs when the health does
 local function cockpit(ui)
  local h=ui.HealthVar if not valid(h) then return end local pan=h:GetParent() local t for i=pan:GetChildrenCount()-1,0,-1 do local o=pan:GetChildAt(i) if o:GetFName():ToString()=='CrimsonMk1Health' then t=o break end end
  if not S then if t then t:SetVisibility(1) h:SetVisibility(0) end return end
  if not t then t=StaticConstructObject(StaticFindObject('/Script/UMG.TextBlock'),ui.WidgetTree,FName('CrimsonMk1Health')) t.Font=h.Font
   local a,b=h.Slot,pan:AddChildToCanvas(t) b:SetAnchors(a:GetAnchors()) b:SetAlignment(a:GetAlignment()) b:SetSize(a:GetSize()) b:SetPosition(a:GetPosition())
  end
- h:SetVisibility(1) t:SetVisibility(0) put(t,string.format('%d',math.ceil(100*S.hp/S.full))) t:SetColorAndOpacity(h.ColorAndOpacity)
+ h:SetVisibility(1) t:SetVisibility(0) put(t,percent()) t:SetColorAndOpacity(h.ColorAndOpacity)
 end
 -- Which weapons without a lock-on have an enemy in reach: the spheres and the railgun burst. Their entries on the HUD are dim when there is none. rail: the slot of the burst
 local function reaches()
@@ -805,28 +811,36 @@ local cockpits=false                      -- true while first-person HUDs show t
 local WHITE,DIM={R=1,G=0.9,B=0.78,A=1},{R=1,G=0.9,B=0.78,A=0.35}
 local COLOR={WHITE,{R=1,G=0.6,B=0.05,A=1},{R=1,G=0.2,B=0.01,A=1},{R=1,G=0.01,B=0.04,A=1}}
 local function hint(name) for _,k in ipairs(CFG[name]) do if #k<=2 then return '['..k..'] ' end end return '' end   -- the first of an action's keys that is short enough to show
+local function gauge() return 'HOLD '..('>'):rep(math.min(5,1+math.floor(S.hold*5))) end   -- in place of the key's entry while it is held. The half second is too short for the loop below, so this has one of its own
+loop(50,function() guard('hold',function()
+ if not S or not S.keyLine or not (S.hold or S.gauged) then return end S.gauged=S.hold~=nil
+ for _,t in ipairs(S.keyLine) do put(t,S.hold and gauge() or S.keyText) end
+end) end)
 local borrowed={}                         -- widget name -> the game's own text of the module label while the mod uses that label
 loop(250,function() guard('hud',function()
  local on=CRIMSON.notice and os.clock()<CRIMSON.notice
  local flares=S and S.flareAt-S.now or 0
  if S and not valid(S.pawn) or not S and not on and not next(borrowed) and not cockpits then return end
- local own={}
+ local own={} if S then S.keyLine={} end
  for _,ui in ipairs(FindAllOf('UI_Status_C') or {}) do if valid(ui) and valid(ui.TextBlock_157) and ui:GetFullName():find('UI_MAIN_C_',1,true) then
   if S then
    -- the extra line: every entry begins at a place of its own, so that none moves when another one's number changes
    local od,orbs=S.od,unlocked(3) local nextOne=not has('eubm') and S.fourth and nextKind()   -- marked with >: the one that slot 4 fires next
    local r=reaches()
-   local function entry(name,x,s,mark,dim) line(ui,'CrimsonMk1'..name,15,x,34,s,dim and DIM or WHITE,0) if mark~=nil then line(ui,'CrimsonMk1'..name..'Next',15,x-2,34,mark and '>' or '',dim and DIM or WHITE) end end
+   local function entry(name,x,s,mark,dim,c) if mark~=nil then line(ui,'CrimsonMk1'..name..'Next',15,x-2,34,mark and '>' or '',dim and DIM or WHITE) end return line(ui,'CrimsonMk1'..name,15,x,34,s,c or dim and DIM or WHITE,0) end
    local k=hint('next_phase_keys') local change=#CFG.next_phase_keys>0 and S.phase<#CFG.phase_health and k..'PHASE '..S.phase+1 or ''
    local last=S.phase==#CFG.phase_health and has('overload') and #CFG.next_phase_keys>0 local safe=S.guard-S.now local free=safe<=0 and change=='' and not last and not has('beam') and 175 or 0   -- the other entries move to the right end in a phase that has nothing for the key, once the seconds without damage are over
-   entry('Key',-128,od and od.empty and string.format('BEAM %d/20',math.floor(od.charge*100)) or safe>0 and string.format('SAFE %d',math.ceil(safe)) or od and (od.offer and (k~='' and k..'OVERLOAD' or 'OVERLOAD OK') or od.wait and string.format('OVERLOAD %d',math.ceil(od.wait)) or od.canEnd and (k~='' and k..'END' or 'END')) or change)
+   if S.seen<15 then if not S.pawn.NoHudMode then S.seen=S.seen+math.min(0.5,S.now-S.seenAt) end S.seenAt=S.now end   -- for how long the HUD has been on screen: it is hidden while a mission's opening runs
+   local new=change~='' and S.seen<15 if new and k~='' and math.floor(S.seen/1.5)%2==0 then change='HOLD '..k end   -- its first seconds: the key's entry in the next phase's colour, and in turn with it that the key is to be held
+   S.keyText=od and od.empty and string.format('BEAM %d/20',math.floor(od.charge*100)) or safe>0 and string.format('SAFE %d',math.ceil(safe)) or od and (od.offer and (k~='' and k..'OVERLOAD' or 'OVERLOAD OK') or od.wait and string.format('OVERLOAD %d',math.ceil(od.wait)) or od.need and string.format('HP %s/%d',percent(),od.need) or od.canEnd and (k~='' and k..'END' or 'END')) or change
+   S.keyLine[#S.keyLine+1]=entry('Key',-128,S.hold and gauge() or S.keyText,nil,false,new and S.keyText==change and COLOR[math.min(S.phase+1,4)])
    for i,q in ipairs{{'sphere','sphere_keys','C-ORB '},{'railsphere','rail_sphere_keys','R-ORB '}} do local on=orbs and (nextOne or #CFG[q[2]]>0) entry(q[1],(i==1 and -602 or -437)+free,on and hint(q[2])..q[3]..wait(q[1]) or '',on and nextOne==q[1] and COUNT[q[1]]>0,not r.orb) end
    line(ui,'CrimsonMk1Assist',15,(orbs and ((nextOne or #CFG.sphere_keys>0) and -630 or #CFG.rail_sphere_keys>0 and -465) or -300)+free,34,CRIMSON.aim and '' or 'ASSIST OFF',WHITE)   -- left of the first entry
    faint(ui,r.rail,not r.slug)
    entry('Module',-272+free,#CFG.second_module_keys>0 and hint('second_module_keys')..(S.pawn.g_SelectedModule==FLARES and (S.armed2 and 'AOA ON' or 'AOA') or 'FLR '..(flares>0 and math.ceil(flares) or 'OK')) or '')   -- the module on the second key
-   line(ui,'CrimsonMk1Phase',16,-236,-47,S.od and S.od.over and 'OVERLOAD' or 'PHASE '..S.phase,COLOR[math.min(S.phase,4)])
+   line(ui,'CrimsonMk1Phase',16,-236,-47,S.od and S.od.over and 'OVERLOAD'..(S.od.left and string.format(' %d',math.ceil(S.od.left)) or '') or 'PHASE '..S.phase,COLOR[math.min(S.phase,4)])
    if has('orbital_strike') then put(ui.WeaponName1,'ORS') end if S.fourth then put(ui.WeaponName4,has('eubm') and 'EUBM' or 'ORB') end
-   put(ui.HealthPercentage,string.format('%d',math.ceil(100*S.hp/S.full))) local low=S.hp<=0.3*S.full
+   put(ui.HealthPercentage,percent()) local low=S.hp<=0.3*S.full
    ui.HealthBarIndicator:SetPercent(S.hp/S.full) ui.HealthBarIndicator:SetFillColorAndOpacity({R=1,G=low and 0.11 or 1,B=low and 0.1 or 1,A=1})
    for i in pairs(S.armed) do put(ui['Ammo'..i],string.format('%d',S.pawn.w_WeaponInventory[i][F.ammo])) end
   elseif cockpits then faint(ui) end

@@ -220,7 +220,7 @@ function OD.gun(s,a)                      -- a: the shell that the game has just
  local pierce=o.over and X.pierces(from,d,speed,nil,free) or false
  local function set(b) b.g_BaseDamage=CFG.gun_damage*(o.over and CFG.overload_power or 1) b.PenetrateImmunity=pierce if free then if b~=a then b.ProjectileSpeed=speed*0.036 end else b.ProjectileSpeed=CFG.gun_speed*3.6 b.Drop=false end end
  set(a) if not free then a.ProjectileSpeed=(speed-s.pawn['p_Current forward speed'])*0.036 end   -- the game adds the aircraft's own speed to its shell, not to those that the script adds
- a:K2_SetActorRotation(rot(unit(sub(at,from))),true) s.count.shells=s.count.shells+1
+ a:K2_SetActorRotation(rot(unit(sub(at,from))),true) s.count.shells=s.count.shells+1 if #s.spheres>0 then OD.splitSlug(s,a,from,true) end   -- one shell of the burst: they fly together
  local n=now(s,'gun_barrels') if n<2 then return end
  local r=vec(s.pawn.ThirdPersonModel:GetRightVector()) local side=dot(sub(from,p),r)   -- the other port, then the barrels beside them
  for i=1,math.min(n-1,1+#BARRELS) do local m=i==1 and along(from,r,-2*side) or world(s,n%2==1 and i==n-1 and MIDDLE or BARRELS[i-1]) X.shell(m,unit(sub(at,m)),set) s.count.shells=s.count.shells+1 end
@@ -241,7 +241,7 @@ end
 function OD.shell(s,a)                    -- the stock gun still fires, which tells when the trigger is held; its shells are removed
  a.g_BaseDamage=0 a:SetActorHiddenInGame(true) a:SetLifeSpan(0.01) s.od.trigger=s.pawn:GetGameTimeSinceCreation()   -- s.now is the last tick's time, too old at a very low frame rate
 end
--- A beam, or a railgun slug of any weapon, that crosses an open Cordium sphere splits there: short beams jump from the sphere to the nearest enemies around it. Those inside any open sphere burn already. In an overload twice as many jump, and the beam also jumps on from the enemies it burns.
+-- A beam, a shell of the gun or a railgun slug of any weapon that crosses an open Cordium sphere splits there: short beams jump from the sphere to the nearest enemies around it. Those inside any open sphere burn already. In an overload twice as many jump, and the beam also jumps on from the enemies it burns.
 local function jump(s,lit,far,burning)    -- lit: the spheres or enemies it jumps from, {q=sphere or {kind='enemy',a=actor}, at=place, r=radius, n=0}; far: how far; burning: enemies left out
  local o=s.od far=far or CFG.split_range local most=CFG.split_targets*(o.over and 2 or 1)
  local L,open={},{} for _,q in ipairs(s.spheres) do local r=valid(q.a) and X.sphereRadius(q) or 0 if r>0 then open[#open+1]={at=vec(q.a:K2_GetActorLocation()),r=r} end end
@@ -277,8 +277,8 @@ local function split(s,from,d)            -- the beam: again and again while it 
   local at=vec(q.a:K2_GetActorLocation()) local v=sub(at,from) local k=math.max(0,math.min(reach(s)*100,dot(v,d))) if len(along(v,d,-k))<r then lit[#lit+1]={q=q,at=at,r=r,n=0} end end end
  if #lit>0 then o.split=s.due(o.split,CFG.split_reload) jump(s,lit) end
 end
-function OD.splitSlug(s,a,from,many,life) if X.has('splitting') then s.od.rails[#s.od.rails+1]={a=a,at=X.fix(from),stop=s.now+math.max(16,life or 0),hit={},many=many} end end   -- many: one of the 45 of a railgun sphere salvo
-local function railTick(s)                -- a slug: once per sphere, as it flies in; of the many slugs of a salvo one every split_reload seconds. g.at: its place at the last tick
+function OD.splitSlug(s,a,from,many,life) if X.has('splitting') then s.od.rails[#s.od.rails+1]={a=a,at=X.fix(from),stop=s.now+math.max(16,life or 0),hit={},many=many} end end   -- many: one of the 45 of a railgun sphere salvo, or a shell of the gun
+local function railTick(s)                -- a slug: once per sphere, as it flies in; of the many slugs of a salvo, and of the gun's shells, one every split_reload seconds. g.at: its place at the last tick
  for i=#s.od.rails,1,-1 do local g=s.od.rails[i] if s.now>g.stop or not valid(g.a) then table.remove(s.od.rails,i)
   else local from,to=X.place(g.at),vec(g.a:K2_GetActorLocation()) g.at=X.fix(to) local way=sub(to,from) local w=dot(way,way)
    if w>0 then for _,q in ipairs(s.spheres) do local r=valid(q.a) and not g.hit[q] and X.sphereRadius(q) or 0 if r>0 then
@@ -329,7 +329,7 @@ local function markTick(s)
  mark(s,hit)
 end
 
----------------------------------------------------------------- sentinels: beams from the fin tips and wing tips that shoot down missiles and hit close enemies. Without them, flak stops the missiles
+---------------------------------------------------------------- sentinels: beams from the fin tips and wing tips that shoot down missiles and hit close enemies. Without them, flak does both, more weakly
 local THREAT={AAD_C=true,SR_C=true,XMA_C=true,HISM_C=true,QAAM_C=true,SAAM_C=true,HVSM_C=true,MSSL_C=true}
 function OD.spawned(s,a,n)                -- called for every actor that appears in the mission
  if n=='BP_Nuke_CR_C' then return OD.explosion(s,a) end
@@ -353,9 +353,16 @@ local function sentinelTick(s)
   if not valid(m) then table.remove(o.threats,i) elseif not m.s_launched then table.remove(o.threats,i) o.idle[#o.idle+1]=m
   else local u=m.t_Target if valid(u) and u:GetAddress()==s.unit:GetAddress() then local d=len(sub(vec(m:K2_GetActorLocation()),here)) if d<far and (not near or d<near.d) then near={m=m,d=d} end end end
  end
+ if near then o.hunt=math.max(o.hunt,s.now) end   -- an attack that a missile holds up is not made up for afterwards
  if not guns then   -- the flak guard: a burst at the missile, which also stops those close to it
   if near and X.has('flak_guard') and s.now>=o.flakAt then o.flakAt=s.now+now(s,'flak_guard_reload')/(s.haste or 1) local at=vec(near.m:K2_GetActorLocation()) flame(s,at,true)
-   s.count.intercepts=s.count.intercepts+destroyMissiles(s,function(p) return len(sub(p,at))<=CFG.flak_radius*100 end) end return end
+   s.count.intercepts=s.count.intercepts+destroyMissiles(s,function(p) return len(sub(p,at))<=CFG.flak_radius*100 end)
+  elseif not near and X.has('flak_guard') and CFG.flak_guard_damage>0 and s.now>=o.hunt then   -- without a missile to stop: at the nearest enemy, at the same rate
+   X.refresh() local e,best local f=select(2,nose(s)) for _,x in ipairs(s.list) do local v=sub(where(x),here) local d=len(v) if d<far and alive(x) then if dot(v,f)<0 then d=d*0.5 end if not best or d<best then e,best=x,d end end end   -- pursuers first, as with the sentinels
+   if not e then o.hunt=s.now+(s.now<s.busy and 0.1 or 0.5) return end
+   o.hunt=s.due(o.hunt,now(s,'flak_guard_reload')/(s.haste or 1)) s.busy=math.max(s.busy,s.now+1) local at,R=where(e),CFG.flak_radius*100 flame(s,at,true)
+   for _,x in ipairs(s.list) do if alive(x) and (x==e or X.off(x,at,R)<R) and X.hurt(x,CFG.flak_guard_damage,true) then s.count.flakHits=s.count.flakHits+1 end end
+  end return end
  local far,reload,defence=CFG.sentinel_range,now(s,'sentinel_reload'),now(s,'sentinel_defence_reload') if o.over then far,reload,defence=CFG.overload_sentinel_range,CFG.overload_sentinel_reload,CFG.overload_sentinel_reload end
  local turn=o.turn for j=1,n do local i=(turn+j-1)%n+1 local q=o.guns[i]   -- begins with the gun after the one that fired last, so that none waits longer than the others
   if near and s.now>=q.guard then q.guard=s.now+defence local at=vec(near.m:K2_GetActorLocation())
@@ -365,6 +372,7 @@ local function sentinelTick(s)
    for _,x in ipairs(s.list) do local v=sub(where(x),here) local d=len(v) if d<far*100 and alive(x) then if dot(v,f)<0 then d=d*0.5 end   -- pursuers count as half as far away: the other weapons cannot reach them
     local k=0 for j=1,n do if o.guns[j].e==x then k=k+1 end end if k>1 then d=d+far*100 end if d<best then e,best=x,d end end end   -- two on the nearest enemy, the next two on another one if there is one
    if not e then o.gap=s.now+(s.now<s.busy and 0.05 or 0.5)   -- nobody in range: the guns stay ready and look again, less often while every look scans all units
+    for j=1,n do o.guns[j].fire=math.max(o.guns[j].fire,s.now) end   -- without an extra shot for the time they waited
    else o.turn=i q.e,q.fire=e,s.due(q.fire,wait) o.gap=s.now+wait/n/2 s.busy=math.max(s.busy,s.now+1) sentinelBeam(s,q,e) X.hurt(e,CFG.sentinel_damage,true) s.count.sentinel=s.count.sentinel+1 end
   end
  end
@@ -393,14 +401,15 @@ local function overload(s,on)
  if on then X.show() X.sound('boom',1,0.6) X.sound('charge',1,0.6) else o.canEnd=false o.again=s.now+CFG.overload_reload X.sound('boom',1,1.2) end
  X.log(on and 'overload' or string.format('overload over after %.1f s',s.now-o.since))
 end
-local function killTick(s)                -- in the last phase the units you destroy give health, by the game's own count and score
+local function killTick(s)                -- in the last phase the units you destroy give health, by the game's own count and score. Every bar that a boss loses counts as a unit worth 3000 points
  local o=s.od if not valid(o.game) then o.game=FindFirstOf('WingmanInstance_C') if not valid(o.game) then return end end
  local k,p=o.game.STAT_KillsTemp,o.game.AccumulatedScore if s.last and o.kills and k>o.kills and p>o.points and s.hp>0 then local h=math.min(s.full,s.hp+(p-o.points)*CFG.kill_health*perBar(s)) s.count.healed=s.count.healed+h-s.hp s.hp=h end
  o.kills,o.points=k,p
 end
 local function overloadTick(s,dt)
  local o=s.od local floor=floorOf(s) s.last=s.phase==#X.cfg.phase_health
- local able=not o.over and #X.cfg.next_phase_keys>0 and CFG.overload_power>0 and s.last and enough(s) o.offer=able and s.now>=o.again o.wait=able and not o.offer and o.again-s.now or nil o.canEnd=o.over and s.now-o.since>=LEAST if not o.over then return end
+ local able=not o.over and #X.cfg.next_phase_keys>0 and CFG.overload_power>0 and s.last and enough(s) o.offer=able and s.now>=o.again o.wait=able and not o.offer and o.again-s.now or nil o.canEnd=o.over and s.now-o.since>=LEAST
+ local cost=CFG.overload_cost*perBar(s) local need=math.max(math.ceil(100*(floor+LEAST*cost)/s.full),math.floor(100*floor/s.full)+1) o.need=s.last and not o.over and not able and #X.cfg.next_phase_keys>0 and CFG.overload_power>0 and need<=100 and need or nil o.left=o.over and cost>0 and math.min(999,math.max(0,s.hp-floor)/cost) or nil if not o.over then return end   -- for the HUD: the health in percent from which it can start, and the seconds it will go on
  if s.hp>floor then s.hp=math.max(floor,s.hp-CFG.overload_cost*perBar(s)*math.min(dt,s.now-o.since)) end s.count.overload=s.count.overload+dt if s.hp<=floor then return overload(s,false) end
  if CFG.overload_strike>0 and s.now>=o.rain then s.busy=math.max(s.busy,s.now+1) s.far=math.max(s.far,s.now+1) X.refresh(true)   -- slugs from orbit by themselves
   local e=X.current() if not e or e.d>CFG.strike_range*100 then e=X.inFront(1,60,CFG.strike_range*100)[1] end if e then o.rain=s.due(o.rain,CFG.overload_strike) strike(s,e,CFG.overload_strike_slugs) else o.rain=s.now+0.5 end end
@@ -433,7 +442,7 @@ end
 
 ---------------------------------------------------------------- calls from main.lua
 function OD.start(s)
- s.od={haze={},pulses={},flying={},slugs={},trigger=-9,charge=1,burn=0,threats={},idle={},watch=0,guns={{at={-1017,411,280},fin=true,guard=0,fire=0},{at={-1017,-411,280},fin=true,guard=0,fire=1},{at={-568,925,14},guard=0,fire=0},{at={-568,-925,14},guard=0,fire=0}},gap=0,turn=0,wall=0,flakAt=0,split=0,arc=0,look=0,again=0,overload=overload,spark=0,clouds={},rails={},smoke={},puffs=0,puff=0,flakBurst=OD.flakBurst,splitSlug=OD.splitSlug,launch=launchTick}
+ s.od={haze={},pulses={},flying={},slugs={},trigger=-9,charge=1,burn=0,threats={},idle={},watch=0,guns={{at={-1017,411,280},fin=true,guard=0,fire=0},{at={-1017,-411,280},fin=true,guard=0,fire=1},{at={-568,925,14},guard=0,fire=0},{at={-568,-925,14},guard=0,fire=0}},gap=0,turn=0,wall=0,flakAt=0,hunt=0,split=0,arc=0,look=0,again=0,overload=overload,spark=0,clouds={},rails={},smoke={},puffs=0,puff=0,flakBurst=OD.flakBurst,splitSlug=OD.splitSlug,launch=launchTick}
  for _,k in ipairs{'nukes','nukeHits','strikes','beamHits','intercepts','sentinel','shocked','flakHits','strikeTurns','splitHits','overload','healed','blasted','nukeTurns','splits','shells','burnt','flames'} do s.count[k]=0 end
  X.guard('missile list',OD.missiles,s)
  local name,about=X.text('ORS'),X.about('Orbital strike','轨道打击')   -- first, so that a failure here leaves the stock weapon as it was
