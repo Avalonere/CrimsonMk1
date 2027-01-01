@@ -421,7 +421,7 @@ local function flakTick(s)
  if o.flares then o.flares=nil
   for i=1,now(s,'flak_bursts') do X.later(i*0.2,function()
    local r=X.randomDir() local at=world(s,{-9000,r.X*2500,r.Y*2500})
-   X.spawn('flak',at,{Pitch=0,Yaw=0,Roll=0},1,function(a) a.DamageValue=0 end) o.clouds[#o.clouds+1]={at=X.fix(at),t=s.now+CFG.flak_seconds,hit={},r=CFG.flak_radius*100,damage=CFG.flak_damage} s.busy=math.max(s.busy,s.now+CFG.flak_seconds)
+   X.spawn('flak',at,{Pitch=0,Yaw=0,Roll=0},1,function(a) a.DamageValue=0 end) o.clouds[#o.clouds+1]={at=X.fix(at),t=s.now+CFG.flak_seconds,hit={},r=CFG.flak_radius*100,damage=CFG.flak_damage} s.busy=math.max(s.busy,s.now+CFG.flak_seconds) s.far=math.max(s.far,s.busy)
   end) end
  end
  if #o.clouds==0 or s.now<(o.flak or 0) then return end o.flak=s.now+0.05
@@ -429,7 +429,7 @@ local function flakTick(s)
  for i=#o.clouds,1,-1 do local c=o.clouds[i] local R=c.r
   if s.now>c.t then table.remove(o.clouds,i)
   else local at=X.place(c.at)
-   for _,q in ipairs(L) do if not c.hit[q.k] then local x,y,z,far=q.p.X-at.X,q.p.Y-at.Y,q.p.Z-at.Z,R+q.far
+   for _,q in ipairs(L) do if not c.hit[q.k] then local x,y,z,far=q.p.X-at.X,q.p.Y-at.Y,q.p.Z-at.Z,R+0.0+q.far   -- as a float: the square of a very large integer would overflow
     if x*x+y*y+z*z<far*far and alive(q.e) and (q.far==0 or X.off(q.e,at,R)<R) then c.hit[q.k]=true if X.hurt(q.e,c.damage,c.quiet) then s.count.flakHits=s.count.flakHits+1 if not c.quiet then X.burst(q.p,1) end end end end end
    s.count.intercepts=s.count.intercepts+destroyMissiles(s,function(p) return len(sub(p,at))<R end)
   end
@@ -446,7 +446,7 @@ function OD.start(s)
  for _,k in ipairs{'nukes','nukeHits','strikes','beamHits','intercepts','sentinel','shocked','flakHits','strikeTurns','splitHits','overload','healed','blasted','nukeTurns','splits','shells','burnt','flames'} do s.count[k]=0 end
  X.guard('missile list',OD.missiles,s)
  local name,about=X.text('ORS'),X.about('Orbital strike','轨道打击')   -- first, so that a failure here leaves the stock weapon as it was
- if X.has('beam') or X.has('sentinels') then s.pawn.g_SelectedModule=0 end   -- this module comes with the flares on the game's own key, also when the AoA limiter was chosen for the Crimson version and the version changed on Conquest's map
+ if X.has('beam') or X.has('sentinels') then s.pawn.g_SelectedModule=CFG.beam_module=='aoa' and 1 or 0 end   -- what this module has on the game's own key: the flares or the AoA limiter, also when the AoA limiter was chosen for the Crimson version and the version changed on Conquest's map
  if CFG.eubm then X.guard('EUBM slot',X.fourthWeapon,'EUBM',{ammo=CFG.nuke_count,reload=CFG.nuke_reload,range=CFG.nuke_range}) else X.guard('sphere slot',X.orbs) end   -- before the launcher change: after it, the game puts the missile into slot 3
  if not CFG.orbital_strike then return end X.guard('ORS launcher',X.oneLauncher,'MSSL') local row=s.pawn.w_WeaponInventory[1] row[X.fields.name]=name row[X.fields.about]=about row[X.fields.range]=CFG.strike_range row[X.fields.ammo]=CFG.strike_ammo row[X.fields.reload]=CFG.strike_reload s.armed[1]=true
 end

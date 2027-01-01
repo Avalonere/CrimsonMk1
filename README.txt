@@ -1,5 +1,5 @@
 CRIMSON MK.I - the final boss's PW-Mk.I, and an Overdrive version
-Version 1.6.2, for Project Wingman 2.1.1A
+Version 1.6.3, for Project Wingman 2.1.1A
 
 Your PW-Mk.I gets the weapons, phases and health of the final boss, or a fan-made loadout that goes further. The mod
 is a UE4SS script. It changes no game files, and it leaves every other aircraft alone.
@@ -109,7 +109,9 @@ OVERDRIVE WEAPONS (all of them from take-off; the starred ones grow stronger wit
                    there, so tight formations and ships suffer most. The smoke clears before you fly into it. 200
                    shots.
   RG               The boss's burst with 1.4 times Crimson's damage: two slugs destroy a bomber or an air
-                   cruiser. They split at Cordium spheres too, see below, however far away.
+                   cruiser. The slugs fly 2.7 times as fast as the boss's, as fast as the stock railgun's, so that
+                   distant fighters rarely dodge them. They split at Cordium spheres too, see below, however far
+                   away.
   EUBM, slot 4     The game's unused nuclear missile. Select it and fire it like any missile; it flies to the target you
                    selected, or without one to an enemy ahead, close ones first, and reaches about 12 km. If its target
                    is destroyed on the way, it turns to the nearest enemy within 5 km of there, unless that lies too far
@@ -159,7 +161,8 @@ OVERDRIVE WEAPONS (all of them from take-off; the starred ones grow stronger wit
   Shock wave       Every phase change destroys the enemy missiles within 1.5 km, does 35 damage, enough for a
                    fighter, to enemies within 1 km, and refills the beam.
   Early change     Hold K with more than half of the health bar left, and the phase change also makes every weapon,
-                   both sphere types and the flares ready at once. Its shock wave does 60 damage up to 1.5 km away. So
+                   both sphere types and the flares ready at once. The HUD shows PHASE 2+, with a plus, as long as you
+                   would get this. Its shock wave does 60 damage up to 1.5 km away. So
                    you can fire everything, hold K and fire everything again; it gives no new ammunition. A charging
                    sound and a red shock wave, with explosions where its damage ends, tell you that you got it. With
                    half or less left, K only starts the next phase and the wave is orange.
@@ -170,18 +173,22 @@ KEYS (all but 4 can be changed in config.lua)
                    Press either key briefly for the enemies ahead; they leave when you let go. Hold it for a third of a
                    second and they go to the aircraft that pursue you, up to 4 km behind; with nobody there they open
                    where you were, behind you. As ever, the selected target counts as ahead wherever it is.
-                   With nobody ahead, a brief press goes to the pursuers too.
+                   With nobody ahead, a brief press goes to the pursuers too. Spheres that go behind you sound
+                   lower, and the HUD shows BACK.
   4                The game's own key for the fourth weapon slot: ORB in Crimson, EUBM in Overdrive.
                    It selects the weapon, the missile button fires it. If another mod already puts a weapon there,
                    that weapon stays, and ORB and EUBM are missing. G and B still fire the spheres.
   N / mouse thumb  The module you did not equip: flares every 7 s, or the AoA limiter while held.
-                   The normal module key keeps working the one you equipped, so you have both.
+                   The normal module key keeps working the one you equipped, so you have both. With the Cordium beam
+                   it has the flares; beam_module='aoa' in config.lua gives it the AoA limiter instead.
   K, held          Hold it for half a second to give up the current health bar and start the next phase. In Overdrive
                    see Early change above, and in its phase 4 OVERLOAD. A sound and HOLD >>>>> on the HUD follow the
                    hold. next_phase_keys={'K','ThumbMouseButton2'} adds the second side button of the mouse
   F5               In flight: aim assist off or on, at once. While it is on, the RG, the Cordium beam and Overdrive's
                    gun find their targets by themselves. While it is off, they go exactly where the nose points:
-                     RG             all six slugs of the burst fly along the nose, none spreads out
+                     RG             all six slugs of the burst fly along the nose, none spreads out. Each hits what
+                                    it passes within 100 m, like the stock railgun's. Crimson's slugs are slower
+                                    than that one's, so aim farther ahead; Overdrive's are as fast
                      Cordium beam   does not bend
                      Gun            fires at the stock aircraft's shell speed and drop, so the game's lead circle is
                                     right for it: lay the circle over the enemy
@@ -211,18 +218,18 @@ PHASES AND HEALTH (both versions)
 
 HUD
   PHASE 1 to 4     Above the health bar: white, amber, orange, crimson. During an overload OVERLOAD and the seconds it
-                   will last without a kill.
+                   will last without a kill. SAFE 6 in front of it: no damage for 6 more seconds after a phase change.
   Line below it    What your extra keys do, with the key in brackets as set in config.lua (key names longer than two
                    characters are left out), and OK or the seconds until it is ready. [G] C-ORB: Cordium spheres. [B]
                    R-ORB: railgun spheres. In Crimson both appear from phase 3 on, and a > marks the type that slot 4
-                   fires next.
+                   fires next. BACK for 2 s: the spheres have gone to your pursuers, or stay behind you.
                    [N] FLR for flares, or [N] AOA for the limiter, AOA ON while you hold it.
                    [K] PHASE 2: hold K for the next phase; at the start of a flight it has the colour of that phase and
-                   takes turns with HOLD [K]. In Overdrive's phase 4, [K] OVERLOAD says that you can start one,
-                   OVERLOAD and a number that you can in so many seconds, HP 50/62 that you have 50% health and need
-                   62%, and [K] END that you can end it.
-                   Two things take the place of [K] for a while: BEAM while the empty beam charges to 20, and SAFE and
-                   the seconds without damage that are left after a phase change. K works all the same.
+                   takes turns with HOLD [K]. In Overdrive, PHASE 2+ with a plus says that more than half of the bar is
+                   left, so K also makes everything ready, see Early change. In its phase 4, [K] OVERLOAD says that
+                   you can start one, OVERLOAD and a number that you can in so many seconds, HP 50/62 that you have 50%
+                   health and need 62%, and [K] END that you can end it.
+                   BEAM takes the place of [K] while the empty beam charges to 20. K works all the same.
   In reach?        Three weapons have no lock-on box, so the HUD tells you when an enemy is in reach. RG, C-ORB and
                    R-ORB are dim while there is none: for the RG within 8 km and 25 degrees of the nose, for the
                    spheres within 9 km and 60 degrees, or the selected target anywhere within 9 km, or an aircraft
@@ -248,8 +255,8 @@ SETTINGS
     unlock_aircraft=false      the PW-Mk.I only after the campaign, at its price, also in Conquest, and not in
                                Frontline 59
     unlock_mercenary=false     Mercenary difficulty only after the campaign
-    sound_volume=0             no sounds for launching spheres and strikes, as in the boss fight, for phase changes,
-                               shock waves, the overload and the ready beam
+    sound_volume=0             no sounds for launching spheres and strikes, as in the boss fight, for the RG's slugs
+                               after the first, phase changes, shock waves, the overload and the ready beam
     phase_look=false           no glow, the stock afterburner, and no burst of light, explosion, vapour or wider
                                view at a phase change, nor smoke in phase 4
     phase_kick=0               the view does not widen at a phase change

@@ -50,12 +50,14 @@ return {
  missile_count={15,30,30,30},                     -- per shot, by phase: the boss has a second launcher from phase 2 on; a single number applies to all phases
  missile_reload=5, missile_ammo={50,200},         -- the boss pauses 4 to 9 s. Shots in phase 1, and the new stock that comes with the second launcher in phase 2; a single number is one stock for all phases
  railgun_slugs=6,  railgun_reload=5.3, railgun_ammo=120,     -- the burst replaces the stock railgun from phase 2
+ railgun_radius=100,                              -- with the aim assist off: how near a slug of the burst must pass to hit, in metres; the stock railgun's 100. With it on, or with 0, the boss's 20
+                                                  -- 关闭瞄准辅助时，轨道炮弹丸的命中半径（米），与原版轨道炮相同；开启时为 BOSS 的 20 米
  railgun_cone=8,                                  -- degrees around the nose at which slugs fan out that no enemy needs; 0 = straight ahead
  hull_aim=1.5,                                    -- the burst strikes the hull of a ship or airship, through its protection, if the nose points at it within this many degrees, whatever is selected; 0 = the hull gets no preference
  sphere_count=7, rail_sphere_count=9,
  sphere_interval=0.35,                            -- seconds between two hits of a Cordium sphere on the same enemy; the boss's 0.75
  sphere_reload=18.5,                              -- Crimson: shared by both sphere types until phase 4, separate then. Overdrive: always separate
- sound_volume=1,                                  -- the sounds of launching spheres and orbital strikes, of phase changes, and of Overdrive's shock waves, overload and recharged beam; 0 = none
+ sound_volume=1,                                  -- the sounds of launching spheres and orbital strikes, of the burst's slugs after the first, of phase changes, and of Overdrive's shock waves, overload and recharged beam; 0 = none
  flare_reload=7,                                  -- for flares on the second-module key; as long as the game's own. In an overload also for those on the module key
 
  -- Overdrive only. The damage_scale above does not apply to Overdrive. What is not listed here is taken from above for both versions: the numbers, reloads and ammunition of the BML-U, the RG and the spheres, health, keys and so on. Distances are metres, times are seconds.
@@ -85,6 +87,7 @@ return {
 
   damage_scale=1.3,                                              -- only for trails and both sphere types: times the sphere_damage, slug_damage and trail_damage above. Overdrive's own weapons have their damage in the lines below
   slug_damage=50,                                                -- of each of the burst's six slugs
+  railgun_speed=4167,                                            -- of these slugs, in metres per second: as fast as the stock railgun's. The boss's, which Crimson has, fly at 1528
   nuke_count=4, nuke_reload=30, nuke_damage=600, nuke_radius=2500, nuke_range=12000, nuke_flight=20,
   -- ^ the EUBM: missiles, reload, damage at the centre (30% of it at the edge), radius of the blast, how far away it finds targets, and how long it flies. For more range raise the last two
   nuke_haze=6, nuke_fade=4,                                      -- how long the blast colours the screen, and fades out; both 0 = the screen keeps its colours　两个都设为 0：核爆后屏幕不变橙
@@ -98,6 +101,7 @@ return {
   sphere_interval=0.25,                                          -- seconds between two hits of a Cordium sphere on the same enemy
   gun_damage=10, gun_speed=2000, gun_barrels={2,3,4,4},          -- of each shell; metres per second; shells per shot, 1 to 6. The game fires 5 shots a second
   gun_assist=3, gun_range=3000,                                  -- the gun leads a target within this many degrees of the nose and this near
+  beam_module='flares',                                          -- what the third module has on the game's own module key: 'flares' or 'aoa', the AoA limiter; the other one is on second_module_keys　选碳铀光束时，游戏原本的模块键是热诱弹（'flares'）还是攻角限制器（'aoa'），另一个用 second_module_keys
   beam_damage={80,100,120,140}, beam_range=4000, beam_width={1,1.5,2,3},       -- damage per second, reach in metres; the width sets how far from its line it hits: 1 = 30 m, 3 = 60 m
   beam_assist=5, beam_hold=0.5,                                  -- degrees within which the beam bends to a target, and by which another one must be nearer to the nose before the beam, or the gun, lets go
   beam_seconds={4,5,6,8}, beam_recharge={8,7,6,4},               -- full charge lasts / returns in
