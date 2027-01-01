@@ -1,5 +1,5 @@
 CRIMSON MK.I - the final boss's PW-Mk.I, and an Overdrive version
-Version 1.6.3, for Project Wingman 2.1.1A
+Version 1.6.4, for Project Wingman 2.1.1A
 
 Your PW-Mk.I gets the weapons, phases and health of the final boss, or a fan-made loadout that goes further. The mod
 is a UE4SS script. It changes no game files, and it leaves every other aircraft alone.
@@ -51,7 +51,7 @@ CHOOSE A VERSION
   For Overdrive, the hangar's module list has a third entry, Cordium beam. It decides about gun and defence:
     Flares or AoA limiter    a stronger gun with real shells, and a flak guard that stops missiles and hurts
                              close enemies by itself
-    Cordium beam             the Cordium beam in place of the gun, and sentinels; the module key works the flares
+    Cordium beam             the Cordium beam in place of the gun, and sentinels; the module key works the limiter
   The Cordium beam is chosen at first; the mod remembers what you choose, also after a restart. Everything else is
   the same, and you always have both flares and AoA limiter (see N below).
 
@@ -180,7 +180,10 @@ KEYS (all but 4 can be changed in config.lua)
                    that weapon stays, and ORB and EUBM are missing. G and B still fire the spheres.
   N / mouse thumb  The module you did not equip: flares every 7 s, or the AoA limiter while held.
                    The normal module key keeps working the one you equipped, so you have both. With the Cordium beam
-                   it has the flares; beam_module='aoa' in config.lua gives it the AoA limiter instead.
+                   it has the AoA limiter, held or switched as set in the game, and N has the flares;
+                   beam_module='flares' in config.lua swaps the two.
+                   Otherwise, better equip the AoA limiter than the flares: on its own key you can hold or switch
+                   it, on N only hold it, and flares need just one press on either key.
   K, held          Hold it for half a second to give up the current health bar and start the next phase. In Overdrive
                    see Early change above, and in its phase 4 OVERLOAD. A sound and HOLD >>>>> on the HUD follow the
                    hold. next_phase_keys={'K','ThumbMouseButton2'} adds the second side button of the mouse

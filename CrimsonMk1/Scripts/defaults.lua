@@ -101,7 +101,7 @@ return {
   sphere_interval=0.25,                                          -- seconds between two hits of a Cordium sphere on the same enemy
   gun_damage=10, gun_speed=2000, gun_barrels={2,3,4,4},          -- of each shell; metres per second; shells per shot, 1 to 6. The game fires 5 shots a second
   gun_assist=3, gun_range=3000,                                  -- the gun leads a target within this many degrees of the nose and this near
-  beam_module='flares',                                          -- what the third module has on the game's own module key: 'flares' or 'aoa', the AoA limiter; the other one is on second_module_keys　选碳铀光束时，游戏原本的模块键是热诱弹（'flares'）还是攻角限制器（'aoa'），另一个用 second_module_keys
+  beam_module='aoa',                                             -- what the third module has on the game's own module key: 'aoa', the AoA limiter, or 'flares'; the other one is on second_module_keys　选碳铀光束时，游戏原本的模块键是攻角限制器（'aoa'）还是热诱弹（'flares'），另一个用 second_module_keys
   beam_damage={80,100,120,140}, beam_range=4000, beam_width={1,1.5,2,3},       -- damage per second, reach in metres; the width sets how far from its line it hits: 1 = 30 m, 3 = 60 m
   beam_assist=5, beam_hold=0.5,                                  -- degrees within which the beam bends to a target, and by which another one must be nearer to the nose before the beam, or the gun, lets go
   beam_seconds={4,5,6,8}, beam_recharge={8,7,6,4},               -- full charge lasts / returns in

@@ -446,7 +446,7 @@ function OD.start(s)
  for _,k in ipairs{'nukes','nukeHits','strikes','beamHits','intercepts','sentinel','shocked','flakHits','strikeTurns','splitHits','overload','healed','blasted','nukeTurns','splits','shells','burnt','flames'} do s.count[k]=0 end
  X.guard('missile list',OD.missiles,s)
  local name,about=X.text('ORS'),X.about('Orbital strike','轨道打击')   -- first, so that a failure here leaves the stock weapon as it was
- if X.has('beam') or X.has('sentinels') then s.pawn.g_SelectedModule=CFG.beam_module=='aoa' and 1 or 0 end   -- what this module has on the game's own key: the flares or the AoA limiter, also when the AoA limiter was chosen for the Crimson version and the version changed on Conquest's map
+ if X.has('beam') or X.has('sentinels') then s.pawn.g_SelectedModule=CFG.beam_module=='flares' and 0 or 1 end   -- what this module has on the game's own key, whatever the hangar gave the game
  if CFG.eubm then X.guard('EUBM slot',X.fourthWeapon,'EUBM',{ammo=CFG.nuke_count,reload=CFG.nuke_reload,range=CFG.nuke_range}) else X.guard('sphere slot',X.orbs) end   -- before the launcher change: after it, the game puts the missile into slot 3
  if not CFG.orbital_strike then return end X.guard('ORS launcher',X.oneLauncher,'MSSL') local row=s.pawn.w_WeaponInventory[1] row[X.fields.name]=name row[X.fields.about]=about row[X.fields.range]=CFG.strike_range row[X.fields.ammo]=CFG.strike_ammo row[X.fields.reload]=CFG.strike_reload s.armed[1]=true
 end
