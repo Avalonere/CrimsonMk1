@@ -351,7 +351,7 @@ local function sentinelTick(s)
  local here=vec(s.pawn:K2_GetActorLocation()) local near local n=X.has('sentinels') and math.min(math.floor(now(s,'sentinel_count')),#s.od.guns) or 0 local guns=n>0 local far=(guns and CFG.sentinel_defence or CFG.flak_guard_range)*100
  for i=#o.threats,1,-1 do local m=o.threats[i]
   if not valid(m) then table.remove(o.threats,i) elseif not m.s_launched then table.remove(o.threats,i) o.idle[#o.idle+1]=m
-  else local u=m.t_Target if valid(u) and u:GetAddress()==s.unit:GetAddress() then local d=len(sub(vec(m:K2_GetActorLocation()),here)) if d<far and (not near or d<near.d) then near={m=m,d=d} end end end
+  else local u=m.t_TargetAvail and m.t_Target if u and valid(u) and u:GetAddress()==s.unit:GetAddress() then local d=len(sub(vec(m:K2_GetActorLocation()),here)) if d<far and (not near or d<near.d) then near={m=m,d=d} end end end
  end
  if near then o.hunt=math.max(o.hunt,s.now) end   -- an attack that a missile holds up is not made up for afterwards
  if not guns then   -- the flak guard: a burst at the missile, which also stops those close to it

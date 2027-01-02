@@ -126,6 +126,6 @@ return {
   shock_damage=35, shock_damage_radius=1000,                     -- and hurts the enemies inside this one
   -- Holding the next-phase key with more than this share of the health bar left also makes every weapon and the flares ready at once, and the shock wave stronger; 1 = never
   trade_bar=0.5, trade_shock_damage=60, trade_shock_radius=1500,
-  flak_bursts={0,6,8,10}, flak_damage=10, flak_radius=120, flak_seconds=3,   -- flares leave bursts behind the tail
+  flak_bursts={4,6,8,10}, flak_damage=10, flak_radius=120, flak_seconds=3,   -- flares leave bursts behind the tail
  },
 }

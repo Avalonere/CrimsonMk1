@@ -293,7 +293,7 @@ local MISSILE_LIFE=14                     -- seconds; the boss's own burn out af
 local MISSILE_TOP=111111                  -- a missile's top speed; the game's own number for it goes on rising
 local function missileReach() return math.max(550000,math.min(1400000,606500+460000*math.log(0.0887/(S.step or 0.02)))) end   -- how far one flies in that time. It gains speed with every frame: 6.1 km at 11 frames per second, 10.3 at 24, 13.1 at 50
 -- One target takes the full damage from the first missile_full_hits missiles of a volley and extra_hit_share of it from each one after that.
-local function worth(n,had) local h=n*MISSILE_HITS local k=math.max(0,CFG.missile_full_hits-had) return missileDamage()*(math.min(h,k)+math.max(0,h-k)*CFG.extra_hit_share),h>=k end   -- the damage that n more missiles of a volley are expected to do to a target that `had` of them have hit, and whether still more would do less
+local function worth(n,had) local h=n*MISSILE_HITS local k=math.max(0,CFG.missile_full_hits-had) return missileDamage()*(math.min(h,k)+math.max(0,h-k)*CFG.extra_hit_share),h>=k and CFG.extra_hit_share<1 and CFG.missile_full_hits>0 end   -- the damage that n more missiles of a volley are expected to do to a target that `had` of them have hit, and whether still more would do less
 -- A target gets missiles until those expected to hit would destroy it, or until more would do less, then the next target gets them:
 -- the locked ones first, then the selected one, then those nearest the nose. Once every target has enough, the rest go to the least covered one.
 local function assign(m,L)
@@ -305,10 +305,15 @@ end
 local function reachable(L)               -- those a missile can catch before it burns out; if there are none, all
  local o,far=vec(S.pawn:K2_GetActorLocation()),missileReach() local R={} for _,e in ipairs(L) do if len(sub(along(where(e),e.v,MISSILE_LIFE),o))<far then R[#R+1]=e end end return #R>0 and R or L
 end
--- The units with a red box on the HUD get theirs before all others. The game empties their list at the first missile, so the salvo keeps it.
+local function inSight(e)                 -- no ground or building between the aircraft and the enemy, looked up twice a second. Only fixed scenery counts ({0}: the object type WorldStatic), not an aircraft or a missile that crosses the line
+ if S.now>=(e.sightAt or 0) then e.sightAt=S.now+0.5 local o=vec(S.pawn:K2_GetActorLocation()) local v=sub(where(e),o) v.Z=v.Z+300 local none={R=0,G=0,B=0,A=0}
+  e.hidden=obj('/Script/Engine.Default__KismetSystemLibrary'):LineTraceSingleForObjects(S.pawn,o,along(o,v,math.max(0,1-1500/math.max(len(v),1))),{0},false,{S.pawn,e.a},0,{},true,none,none,0) end return not e.hidden
+end
+-- The units with a red box on the HUD get theirs before all others, and those behind a hill or a wall, where most missiles would strike it, after all others, unless the player has selected them. The game empties the list of locks at the first missile, so the salvo keeps it.
 local function locked(L,fresh)
  local T=S.pawn.t_CurrentLockedTarget if fresh or #T>0 then S.locks={} for i=1,#T do local u=T[i] local e=valid(u) and S.by[u:GetAddress()] if e then S.locks[#S.locks+1]=e end end end S.launched=S.now
- local R,had={},{} for _,Q in ipairs{S.locks,L} do for _,e in ipairs(Q) do if alive(e) and not had[e.u:GetAddress()] then had[e.u:GetAddress()]=true R[#R+1]=e end end end return R
+ local A,B,c={},{},current() for _,e in ipairs(L) do local Q=(e==c or inSight(e)) and A or B Q[#Q+1]=e end
+ local R,had={},{} for _,Q in ipairs{S.locks,A,B} do for _,e in ipairs(Q) do if alive(e) and not had[e.u:GetAddress()] then had[e.u:GetAddress()]=true R[#R+1]=e end end end return R
 end
 local function salvoSize()
  local n=S.od and CFG.overdrive.missile_count or CFG.missile_count if type(n)~='table' then return n end return n[not S.od and CFG.unlock_all_weapons and #n or math.min(S.phase,#n)]
@@ -411,7 +416,7 @@ local function sphereSlug(a)
  refresh() local from=vec(a:K2_GetActorLocation()) local q=S.firing if not q or q.t~=S.now or q.n>=5 or len(sub(q.at,from))>5000 then q={t=S.now,at=from,n=0} S.firing=q end q.n=q.n+1   -- which of its sphere's five it is
  local run=S.slugRun if not run or S.now-run.t>3 then run={} S.slugRun=run end run.t=S.now local part=1   -- the salvo; by a unit's address: how many of its slugs were aimed at it
  local d if not S.od and q.n<=2 then d=vec(a:GetActorForwardVector()) else
- local c=current() local sky=c and flies(c) local first=q.n<=(S.od and 3 or 4) and c and (run[c.u:GetAddress()] or 0)<CFG.slug_full_hits local L,near={},{} for _,e in ipairs(S.list) do if alive(e) then local d=len(sub(where(e),from)) if d<500000 and d>2000 then
+ local c=current() local sky=c and flies(c) local first=q.n<=(S.od and 3 or 4) and c and (CFG.extra_hit_share>=1 or CFG.slug_full_hits<=0 or (run[c.u:GetAddress()] or 0)<CFG.slug_full_hits) local L,near={},{} for _,e in ipairs(S.list) do if alive(e) then local d=len(sub(where(e),from)) if d<500000 and d>2000 then
   table.insert(L,e==c and first and 1 or #L+1,e) near[e]=(0.7+0.6*math.random())*(e==c and (first and 2 or 0.01) or sky and not flies(e) and 0.1 or 1) end end end   -- with an aircraft selected, ground units come after the aircraft near it
  local best,shot=share(L,from,CFG.slug_damage*scale(),nil,near) if best then local k=best.u:GetAddress() run[k]=(run[k] or 0)+1 if run[k]>CFG.slug_full_hits then part=CFG.extra_hit_share shot.d=shot.d*part end end
  d=best and unit(sub(meet(best,from,SLUG_SPEED),from)) or randomDir() a:K2_SetActorRotation(rot(d),true) end
@@ -452,26 +457,28 @@ end
 local FLARES=0
 local function byPhase(v) return type(v)=='table' and v[math.min(S.phase,#v)] or v end   -- a setting with one value per phase
 -- The boss's flares: 30 in ten rows, one along his course and one 45 degrees to each side. The game's own drop, which turns the missiles away, has made the middle ones of the first two rows; these only fly.
-local function fan()
+local function fan(own)                  -- own: a drop by the mod. The game's own key makes every missile on the aircraft's list of incoming ones lose its target at the press; SpawnFlares() and the flares are only the show
+ if own then local p=S.pawn local r=p.ModuleReady p:SpawnFlares() p.ModuleReady=r
+  guard('decoy',function() local L=p.MissileRefCollection for i=1,#L do local m=L[i] if valid(m) and m.g_Team~=p.g_Team then m.t_TargetAvail=false end end end) end
  for i=0,9 do later(i*0.1,function() local p=S.pawn local at,f,r=vec(p:K2_GetActorLocation()),nose(),vec(p.ThirdPersonModel:GetRightVector()) at=along(at,f,-1155)
   for _,a in ipairs(i<2 and {-45,45} or {0,-45,45}) do local k=math.rad(a+4*math.random()-2) local d=along(along({X=0,Y=0,Z=0},f,math.cos(k)),r,math.sin(k))
    spawn(i==0 and 'flare' or 'dimFlare',at,rot(d),1):ObtainOwner(S.unit,a==0 and 0.95 or 0.5) end end) end
 end
-local function dropped() guard('flares',fan) if S.od then S.od.flares=true end end   -- flares have left the aircraft, on either key
+local function dropped(own) guard('flares',fan,own) if S.od then S.od.flares=true end end   -- flares have left the aircraft, on either key
 local function stockFlares() local ready=S.pawn.ModuleReady if S.wasReady and not ready and S.pawn.g_SelectedModule==FLARES then dropped() end S.wasReady=ready end
 local function secondModule(down,pressed)
  local p=S.pawn
  if p.g_SelectedModule~=FLARES or p.ModuleReady then S.moduleAt=nil else   -- the flares on the game's own key keep up with an overload; those dropped in one are ready at the same time if it ends before
   if S.od and S.od.over then S.moduleAt=S.moduleAt or S.now+CFG.flare_reload/(S.haste or 1) end if S.moduleAt and S.now>=S.moduleAt then p.ModuleReady=true S.wasReady=true S.moduleAt=nil end end
  if p.g_SelectedModule==FLARES then if down then p.HighGArm=true elseif S.armed2 then p.HighGArm=false end S.armed2=down
- elseif pressed and S.now>=S.flareAt then S.flareAt=S.now+CFG.flare_reload/(S.haste or 1) local r=p.ModuleReady p:SpawnFlares() p.ModuleReady=r dropped() end
+ elseif pressed and S.now>=S.flareAt then S.flareAt=S.now+CFG.flare_reload/(S.haste or 1) dropped(true) end
 end
 
 ---------------------------------------------------------------- loadout: the stock BML-U and railgun slots carry the boss's versions
 local DB='/Game/ProjectWingman/Blueprints/Data/Weapons/DWeaponDB.DWeaponDB'
 local F={name='WeaponUIName_59_4D453EE94982AD0B4558838AA40B3F8C',about='WeaponDescription_61_6A4ADC544C3B00474002A69AFD2D7E57',range='LockonRange_38_7A3B2ED340660E1F3D42ABA8CA136486',reload='ReloadTime_23_EB555F2E40050CF5931AFC832699E576',ammo='WeaponAmmo_13_5462C65D40E2CA635C8CC18ACF26D88E',reloading='CurrentlyReloading_14_28C2B48C49CDA328C0677B8FA8EEA247',loaded='LoadedUp_17_157CD6464CFABED580725F85D58FDD95',launchers='WeaponArrayLength_53_F663C89E48771F2308AF1F83BF263B68'}
 local function load(w)                    -- ends a weapon's reload. Without the rest a press would use a shot and launch nothing: the micro-missiles' pod has a flag of its own, and a pylon stays empty until Reload() hangs a new missile there
- local fired=w.WeaponFired w.WeaponFired=false local n=w:GetClass():GetFName():ToString() if n=='WeaponBase_BMLAA_C' then if valid(w.SalvoRef) then w.SalvoRef.w_Loaded=true end elseif n~='WeaponBase_RailgunPod_C' and fired then w:Reload() S.hung[w:GetAddress()]={w=w,m=w.MissileRef} end
+ local fired=w.WeaponFired w.WeaponFired=false local n=w:GetClass():GetFName():ToString() if n=='WeaponBase_BMLAA_C' then if valid(w.SalvoRef) then w.SalvoRef.w_Loaded=true end elseif n=='WeaponBase_RailgunPod_C' then S.pod,S.podUntil=w,S.now+1.5 elseif fired then w:Reload() S.hung[w:GetAddress()]={w=w,m=w.MissileRef} end
 end
 local function slots()
  local r={} for k=1,4 do S.pawn['WeaponArray'..k]:ForEach(function(_,x) local w=x:get() if valid(w) then local n=w:GetClass():GetFName():ToString() if n=='WeaponBase_BMLAA_C' then r[#r+1]={k,'missile',w} elseif n=='WeaponBase_RailgunPod_C' then r[#r+1]={k,'rail',w} end end end) end return r
@@ -614,10 +621,18 @@ local function haste(n,begins,missiles)
  if begins then allReady() end if not begins then S.usual=nil end
 end
 local function settle()                    -- a reload that allReady() or bothReady() has ended still runs out in the weapon and is then counted a second time. Only existing rows: reading one past the end adds an empty weapon
+ if S.pod then   -- a railgun charges for 0.9 s before its shot and marks itself as fired once more then: it would wait for its whole old reload, 30 s in Crimson's phase 1, although the HUD says that it is ready
+  if S.now>S.podUntil or not valid(S.pod) then S.pod=nil elseif S.pod.WeaponFired then for _,s in ipairs(slots()) do if s[2]=='rail' and S.pawn.w_WeaponInventory[s[1]][F.loaded]>0 then S.pod.WeaponFired=false end end end end
  if next(S.late) then if S.od then guard('launch',S.od.launch,S) end for k=1,4 do if S.late[k] then readySlot(k) end end end
  for _,q in pairs(S.hung) do if valid(q.w) then local m=q.w.MissileRef if not valid(q.m) or q.m.s_launched then q.m=nil end   -- every reload that load() has cut short still hangs another missile on the same pylon, also after further shots
   if valid(m) and not m.s_launched then if q.m and q.m:GetAddress()~=m:GetAddress() then q.m:K2_DestroyActor() end q.m=m end end end
- for k=1,math.min(4,S.pawn.w_WeaponInventory:GetArrayNum()) do local row=S.pawn.w_WeaponInventory[k] local r=row[F.reloading] if r<0 then row[F.loaded]=row[F.loaded]+r row[F.reloading]=0 end
+ for k=1,math.min(4,S.pawn.w_WeaponInventory:GetArrayNum()) do local row=S.pawn.w_WeaponInventory[k] local r=row[F.reloading] if r<0 then row[F.loaded]=math.max(0,row[F.loaded]+r) row[F.reloading]=0 end
+  if row[F.ammo]>0 then S.final[k]=nil end
+  if row[F.ammo]<2 and not (k==4 and S.orb and S.fourth) then local keep=math.max(0,row[F.ammo]) row[F.loaded]=math.min(row[F.loaded],keep)   -- such a reload also makes a launcher ready, and hangs a missile on it, for which there is no shot left
+   local T=S.final[k] local first=keep==0 and not T if first then T={} S.final[k]=T end   -- by launcher: the missile of its last shot, which falls for 0.8 s before it flies
+   S.pawn['WeaponArray'..k]:ForEach(function(_,x) local w=x:get() if not valid(w) then return end local ready=not w.WeaponFired if ready and keep>0 then keep=keep-1 return end
+    local c=w:GetClass():GetFName():ToString() if ready then w.WeaponFired=true end if c=='WeaponBase_BMLAA_C' then if ready and valid(w.SalvoRef) then w.SalvoRef.w_Loaded=false end return elseif c=='WeaponBase_RailgunPod_C' then return end
+    local m,a=w.MissileRef,w:GetAddress() if not valid(m) then return end if first and not ready then T[a]=m:GetAddress() elseif not m.s_launched and (ready or T and T[a]~=m:GetAddress()) then m:K2_DestroyActor() end end) end
   if r==0 and row[F.loaded]<1 and row[F.ammo]>0 then for _,q in ipairs(slots()) do if q[1]==k and not q[3].WeaponFired then row[F.loaded]=1 end end end end   -- a reload that began with no shots left ends without counting
 end
 local function show()                     -- vapour, a wider view and a burst of light at the fin tips
@@ -633,7 +648,7 @@ end
 local function nextPhase(given)            -- given: by the key, not by losing the bar. In Overdrive a bar that is given up early buys more
  local bonus=given and S.od and S.hp>S.full*CFG.overdrive.trade_bar
  beginPhase(S.phase+1) if S.phase==2 and not S.od then if type(CFG.missile_ammo)=='table' and not CFG.unlock_all_weapons then S.armed={} end rearm() bothReady() end S.nextArm=0 show()
- if S.od then S.ready={sphere=S.now,railsphere=S.now} local r=S.pawn.ModuleReady S.pawn:SpawnFlares() S.pawn.ModuleReady=r guard('flares',fan) end
+ if S.od then S.ready={sphere=S.now,railsphere=S.now} guard('flares',fan,true) end
  if S.phase==#CFG.phase_health then later(0.4,smoke) sound('bang',2,1) for _,t in ipairs{0.2,0.4,0.5} do later(t,explode) end else later(0,explode) end
  if S.od then S.od.shock=bonus and 'strong' or true end if bonus then allReady() sound('charge',1,1) end
 end
@@ -643,7 +658,7 @@ local function lineUp() rearm() look() livery() end   -- twice a second
 local OD=dofile((CRIMSON_DIR or dir)..'overdrive.lua'){cfg=CFG,path=PATH,slugSpeed=SLUG_SPEED,missileTop=MISSILE_TOP,log=log,guard=guard,valid=valid,vec=vec,sub=sub,along=along,dot=dot,len=len,unit=unit,rot=rot,randomDir=randomDir,lead=lead,meet=meet,
  obj=obj,spawn=spawn,refresh=refresh,alive=alive,where=where,off=off,hull=hull,pass=pass,pierces=pierces,fix=fix,place=place,current=current,inFront=inFront,hurt=hurt,later=later,slug=slug,shell=shell,noTrace=noTrace,flash=flash,sound=sound,burst=burst,steer=steer,haste=haste,show=show,text=text,about=about,fields=F,has=has,fourthWeapon=fourthWeapon,orbs=orbs,oneLauncher=oneLauncher,launches=launches,takeAway=takeAway,sphereRadius=sphereRadius}
 local function setup(p,u,me)
- S={beam=CRIMSON.beam,pawn=p,unit=u,seen=0,seenAt=0,key=p:GetAddress(),name=me,now=p:GetGameTimeSinceCreation(),nextScan=0,list={},hulls={},by={},jobs={},shots={},taken={},tips={},lights={},flame={},spheres={},pressed={},missiles={},hung={},late={},armed={},trails={},trailAt=0,wasReady=false,busy=0,far=0,guard=0,nextArm=0,flareAt=0,nextSphere='sphere',ready={sphere=0,railsphere=0},sentBack={sphere=0,railsphere=0},
+ S={beam=CRIMSON.beam,pawn=p,unit=u,seen=0,seenAt=0,key=p:GetAddress(),name=me,now=p:GetGameTimeSinceCreation(),nextScan=0,list={},hulls={},by={},jobs={},shots={},taken={},tips={},lights={},flame={},spheres={},pressed={},missiles={},hung={},late={},final={},armed={},trails={},trailAt=0,wasReady=false,busy=0,far=0,guard=0,nextArm=0,flareAt=0,nextSphere='sphere',ready={sphere=0,railsphere=0},sentBack={sphere=0,railsphere=0},
   due=function(t,period) return (S.now-t<period and t or S.now)+period end,   -- when a repeated action is due again: counted from the last due time, so that its rate does not depend on the frame rate
   count={burst=0,sphere=0,railsphere=0,sphereHits=0,sphereSlugs=0,missileHits=0,retargets=0,trailHits=0}}
  if CRIMSON.mode=='overdrive' then OD.start(S) end local first=math.max(1,math.min(#CFG.phase_health,math.floor(CFG.start_phase))) beginPhase(first)

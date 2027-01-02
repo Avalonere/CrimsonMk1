@@ -1,5 +1,5 @@
 CRIMSON MK.I - the final boss's PW-Mk.I, and an Overdrive version
-Version 1.6.4, for Project Wingman 2.1.1A
+Version 1.6.5, for Project Wingman 2.1.1A
 
 Your PW-Mk.I gets the weapons, phases and health of the final boss, or a fan-made loadout that goes further. The mod
 is a UE4SS script. It changes no game files, and it leaves every other aircraft alone.
@@ -60,7 +60,7 @@ CRIMSON WEAPONS
                    launcher. They explode when they pass within 30 m of a target.
                    Enemies locked on the HUD come first if they are in reach. Each gets as many as should destroy it,
                    allowing for some that miss. The selected target and the next enemies ahead get the rest, also
-                   without a lock.
+                   without a lock, those behind a hill or a wall last.
                    One target takes full damage from the first 10 missiles of a shot and a quarter from each further
                    one; for railgun spheres it is 6 slugs of a salvo. No fighter or bomber needs that many, but against
                    a boss use the RG or, in Overdrive, the beam and the ORS as well. This holds for both versions.
@@ -84,8 +84,9 @@ CRIMSON WEAPONS
   Ships, airships  The game protects the hull as long as a turret stands, except from railgun slugs. For the RG, point
                    the nose at the hull itself: the burst then strikes the hull, whatever you have selected, and one
                    burst can destroy a cruiser or an air cruiser. Slugs of the railgun spheres go through as well. All
-                   other weapons have to destroy the turrets first, then the hull. Airships that bring up new turrets
-                   in stages, as in Frontline 59's last mission, keep that protection.
+                   other weapons have to destroy the turrets first, then the hull. The only exception is the CDV
+                   Roosevelt in Frontline 59's last mission: until its turrets are gone in all stages, this mod's
+                   slugs do not go through either, because its early end would leave the mission stuck.
   ORB, slot 4      From phase 3 the fourth weapon slot fires the two sphere types in turn. Its number shows how many
                    salvos are ready: at most 1 in phase 3 and 2 in phase 4.
 
@@ -156,8 +157,8 @@ OVERDRIVE WEAPONS (all of them from take-off; the starred ones grow stronger wit
                    percent. Without the beam, the gun does twice the damage, uses no ammunition and goes through
                    the protection of hulls.
   Flares           The boss's 30, as in Crimson. They come with a phase change too.
-  Flak trail *     From phase 2 your flares, on either key, also leave 6 to 10 flak bursts behind the tail. They hurt
-                   pursuers and stop missiles that fly into them.
+  Flak trail *     Your flares, on either key, also leave 4 to 10 flak bursts behind the tail, more in each phase.
+                   They hurt pursuers and stop missiles that fly into them.
   Shock wave       Every phase change destroys the enemy missiles within 1.5 km, does 35 damage, enough for a
                    fighter, to enemies within 1 km, and refills the beam.
   Early change     Hold K with more than half of the health bar left, and the phase change also makes every weapon,
